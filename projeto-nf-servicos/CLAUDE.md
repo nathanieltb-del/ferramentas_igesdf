@@ -23,7 +23,8 @@ Nathaniel Carneiro Barroso, contador no IGESDF (Brasília). **Está começando n
 
 ## O que é o sistema
 - **Banco e função:** Supabase, projeto `gstkfryfsfyglunvamkc`. Função `nf` (verify_jwt desligado) e PostgreSQL.
-- **Tela:** GitHub Pages, pasta `notas-fiscais-supabase/` do repositório `nathanieltb-del/ferramentas_igesdf` (repositório público, separado deste).
+- **Onde está o projeto:** no repositório público `nathanieltb-del/ferramentas_igesdf` (ramo `main`), na pasta **`projeto-nf-servicos/`**. É a pasta deste arquivo. Não existe outro repositório do projeto.
+- **Tela no ar:** GitHub Pages, pasta **`notas-fiscais-supabase/`** do mesmo repositório (irmã de `projeto-nf-servicos/`). Só entra `index.html`, `sw.js` e o que a tela usa. **Nunca altere essa pasta sem o "pode publicar".** Para publicar a tela, copie `projeto-nf-servicos/entrega/index.html` e `sw.js` para lá. O resto do repositório são outras ferramentas do IGESDF: não mexa.
 - Plano gratuito do Supabase: banco de 500 MB e 500 mil chamadas de função por mês.
 - Backup automático (Apps Script "Backup - NFS"): roda por volta das 3h e faz backup quando o último tem mais de 6,5 dias.
 
