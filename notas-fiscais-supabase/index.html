@@ -130,6 +130,8 @@ dialog.larga { width: min(660px, calc(100vw - 24px)); }
 .mv-planilha { border: 1px solid var(--linha-forte); border-radius: var(--raio); overflow: hidden; margin-bottom: 12px; }
 .mv-linha { display: grid; grid-template-columns: 190px 1fr auto; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--linha); }
 .mv-linha:last-child { border-bottom: 0; }
+.mv-info .mv-campo, .mv-info .mv-numero { color: var(--tinta-2); font-style: italic; }
+.mv-so-info { font-size: 12px; color: var(--tinta-2); }
 .mv-linha:nth-child(odd) { background: #F8FAFB; }
 .mv-campo { font-weight: 700; color: var(--tinta); }
 .mv-valor { word-break: break-word; }
@@ -218,6 +220,9 @@ th.num { text-align: right; }
 .marcar { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--tinta-2); }
 .filtros .marcar input { width: 18px; min-height: 18px; height: 18px; padding: 0; }
 .campo .marcar { font-size: 15px; font-weight: 600; color: var(--tinta); }
+.nfs-rateio { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; margin-top: 8px; }
+.nfs-rateio[hidden] { display: none; }
+.nf-rateio { display: grid; gap: 2px; font-size: 13px; font-weight: 600; color: var(--tinta-2); }
 .campo .marcar input { width: 18px; min-height: 18px; height: 18px; padding: 0; flex: none; }
 .totais { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 10px 16px; background: #F8FAFB; border-bottom: 1px solid var(--linha); font-size: 15px; }
 .nota-totais { color: var(--tinta-2); font-size: 14px; }
@@ -253,6 +258,21 @@ th.num { text-align: right; }
 .tabela-relatorio { font-size: 14px; }
 .tabela-relatorio td.principal { font-weight: 600; }
 .rel-total td { font-weight: 700; background: #F3F7FA; border-top: 2px solid var(--linha-forte); }
+/* v2.4: relatório largo. A tabela fica compacta, números e datas numa linha só, e rola dentro do cartão se a tela for estreita. */
+.tabela-caixa.rolavel { overflow-x: auto; }
+.dica-rolagem { margin: 6px 16px 10px; }
+.dica-rolagem[hidden] { display: none; }
+.tabela-relatorio th, .tabela-relatorio td { padding: 9px 6px; }
+.tabela-relatorio td.sem-quebra, .tabela-relatorio th.sem-quebra, .tabela-relatorio td.num { white-space: nowrap; }
+.tabela-relatorio th.num { white-space: normal; }
+.tabela-relatorio td.texto-medio { min-width: 170px; max-width: 230px; overflow-wrap: anywhere; }
+.tabela-relatorio td.texto-longo { min-width: 180px; max-width: 320px; white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 861px) {
+  .tabela-relatorio { font-size: 13px; }
+  .tabela-relatorio th:first-child, .tabela-relatorio td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 var(--linha); }
+  .tabela-relatorio th:first-child { background: #F8FAFB; }
+  .tabela-relatorio tfoot td:first-child { background: #F3F7FA; }
+}
 .filtros-rel .campo input, .filtros-rel .campo select { min-width: 0; max-width: 100%; }
 @media (min-width: 861px) { .rel-total td:first-child { white-space: nowrap; } }
 @media (max-width: 860px) {
@@ -641,8 +661,8 @@ function toque(mensagem, ms) {
    para frases que qualquer pessoa entende.
    --------------------------------------------------------------------- */
 const MODO_LOCAL = false;
-const VERSAO_NUMERO = '2.3';          // vem de fonte/versao.json (um lugar só)
-const VERSAO_DATA = '19/11/2026';
+const VERSAO_NUMERO = '2.4';          // vem de fonte/versao.json (um lugar só)
+const VERSAO_DATA = '01/12/2026';
 const VERSAO_TELA = 'Versão ' + VERSAO_NUMERO;
 
 class ErroApi extends Error {
@@ -2613,10 +2633,12 @@ function abrirFormulario(o) {
       if (!envio.SERVICOS.length) { erro.append(caixaAviso('Escolha pelo menos um serviço ' + deQuem + '.')); servicosCampo.entrada.focus(); return; }
     }
     enviar(salvar, erro, 'Salvando…', async () => {
-      await o.salvar(envio);
+      const resposta = await o.salvar(envio);
       janela.close();
       if (o.depois) await o.depois();
-      toque(novo ? 'Incluído.' : 'Alterações salvas.');
+      const alertas = resposta && Array.isArray(resposta.avisos) ? resposta.avisos : [];
+      if (alertas.length) toque((novo ? 'Incluído. ' : 'Alterações salvas. ') + alertas.join(' '), 12000);
+      else toque(novo ? 'Incluído.' : 'Alterações salvas.');
     });
   } },
     h('div', { class: 'jan-corpo' }, h('h2', { texto: o.titulo || (novo ? novoDe(def) : 'Editar ' + def.singular) }), o.texto ? h('p', { class: 'ajuda-janela', texto: o.texto }) : null, erro, h('div', { class: 'grade-campos' }, grupos)),
@@ -3148,13 +3170,13 @@ async function abrirDadosMv(id, depois) {
     setTimeout(() => { if (botao.isConnected) botao.textContent = antes; }, 1600);
   };
   const linhas = d.campos.map(c => {
-    const botao = h('button', { type: 'button', class: 'botao claro pequeno', texto: 'Copiar', disabled: c.valor === '' ? true : null, 'aria-label': 'Copiar ' + c.rotulo });
-    botao.addEventListener('click', () => copiarEste(c.valor, botao));
-    return h('div', { class: 'mv-linha' }, h('div', { class: 'mv-campo', texto: c.rotulo }),
+    const botao = c.soInformacao ? h('span', { class: 'mv-so-info', texto: 'só para conferir', title: 'Este dado não vai para o MV' }) : h('button', { type: 'button', class: 'botao claro pequeno', texto: 'Copiar', disabled: c.valor === '' ? true : null, 'aria-label': 'Copiar ' + c.rotulo });
+    if (!c.soInformacao) botao.addEventListener('click', () => copiarEste(c.valor, botao));
+    return h('div', { class: 'mv-linha' + (c.soInformacao ? ' mv-info' : '') }, h('div', { class: 'mv-campo', texto: c.rotulo }),
       h('div', { class: 'mv-valor' }, h('span', { class: 'mv-numero', texto: c.valor === '' ? '—' : c.valor }), c.descricao ? h('span', { class: 'mv-descricao', texto: ' - ' + c.descricao }) : null), botao);
   });
   const tudo = h('button', { type: 'button', class: 'botao', texto: 'Copiar tudo' });
-  tudo.addEventListener('click', () => copiarEste(d.campos.map(c => c.rotulo + '\t' + c.valor).join('\n'), tudo));
+  tudo.addEventListener('click', () => copiarEste(d.campos.filter(c => !c.soInformacao).map(c => c.rotulo + '\t' + c.valor).join('\n'), tudo));
   const lancar = d.nota.SITUACAO === 'PENDENTE' && pode('OPERADOR') ? h('button', { type: 'button', class: 'botao claro', texto: 'Marcar como lançada' }) : null;
   let janela;
   if (lancar) lancar.addEventListener('click', () => {
@@ -3565,7 +3587,7 @@ function telaDiario() {
 
   /* ----- registrar ----- */
   const erroRegistro = h('div'), dicaFila = h('p', { class: 'ajuda', role: 'status', 'aria-live': 'polite' }), painelQuem = h('div', { class: 'painel-corpo' });
-  let campoSei, campoData, campoForn, campoColab, campoRateio, campoRepet, blocoRepet;
+  let campoSei, campoData, campoForn, campoColab, campoRateio, campoRepet, blocoRepet, blocoNfs;
 
   function opcoesFornecedor() {
     return ((dados.referencias || {}).FORNECEDOR_ID || []).map(o => ({ id: o.id, ativo: o.ativo, rotulo: razaoDe(o.rotulo) + ' — ' + String(o.rotulo).split(' — ')[0] }));
@@ -3607,7 +3629,7 @@ function telaDiario() {
     if (!rascunhoDiario || !campoSei) return;
     const r = rascunhoDiario; rascunhoDiario = null;
     campoSei.value = r.sei; campoData.value = r.data; campoForn.value = r.fornecedor; campoColab.value = r.colaborador || '';
-    campoRateio.checked = !!r.rateio; campoRepet.value = r.repeticoes || ''; ajustarRateio();
+    campoRateio.checked = !!r.rateio; campoRepet.value = r.repeticoes || ''; ajustarRateio(); desenharNfs(r.nfs || []);
     erroRegistro.replaceChildren(caixaAviso((r.erro || 'Este registro não foi salvo.') + ' Corrija e tente de novo.')); campoSei.focus();
   }
   function ajustarRateio() {
@@ -3615,6 +3637,20 @@ function telaDiario() {
     blocoRepet.hidden = !lig;
     campoColab.disabled = lig;
     if (lig) campoColab.value = '';
+    desenharNfs();
+  }
+  // Um campo de Nº da NF para cada repetição (obrigatório). Mantém o que já foi digitado ao mudar o número de repetições.
+  function valoresNfs() { return [...blocoNfs.querySelectorAll('input')].map(i => i.value.trim()); }
+  function desenharNfs(valores) {
+    const antes = valores || valoresNfs();
+    const n = Number(campoRepet.value);
+    const total = campoRateio.checked && Number.isInteger(n) && n >= 2 && n <= 50 ? n : 0;
+    blocoNfs.replaceChildren();
+    blocoNfs.hidden = total === 0;
+    for (let i = 0; i < total; i++) {
+      const entrada = h('input', { type: 'text', id: 'd-NF-' + (i + 1), maxlength: '40', autocomplete: 'off', placeholder: 'Nº da NF', 'aria-label': 'Número da NF da repetição ' + (i + 1), value: antes[i] || '' });
+      blocoNfs.append(h('label', { class: 'nf-rateio', for: 'd-NF-' + (i + 1) }, h('span', { texto: 'NF ' + (i + 1) }), entrada));
+    }
   }
   function montarRegistro() {
     campoSei = h('input', { type: 'text', id: 'd-PROCESSO_SEI', inputmode: 'numeric', maxlength: '22', autocomplete: 'off', placeholder: '04016-00130700/2026-57' });
@@ -3626,9 +3662,11 @@ function telaDiario() {
       ...colabAtivos().map(o => h('option', { value: o.id, texto: String(o.rotulo).split(' — ').slice(-1)[0] })));
     campoRateio = h('input', { type: 'checkbox', id: 'd-RATEIO' });
     campoRepet = h('input', { type: 'number', id: 'd-REPETICOES', min: '2', max: '50', step: '1', inputmode: 'numeric', placeholder: 'Ex.: 10' });
+    blocoNfs = h('div', { class: 'nfs-rateio', hidden: true });
     campoRateio.addEventListener('change', () => { ajustarRateio(); if (campoRateio.checked) campoRepet.focus(); });
+    campoRepet.addEventListener('input', () => desenharNfs());
     blocoRepet = h('div', { class: 'campo', hidden: true }, h('label', { for: 'd-REPETICOES', texto: 'Número de repetições (de 2 a 50)' }), campoRepet,
-      h('p', { class: 'ajuda', texto: 'O processo vira uma linha para cada repetição. Cada linha vai para quem tem menos processos no mês, entre os marcados em "Quem recebe hoje".' }));
+      h('p', { class: 'ajuda', texto: 'O processo vira uma linha para cada repetição. Cada linha vai para quem tem menos processos no mês, entre os marcados em "Quem recebe hoje". Informe o número da NF de cada linha: assim cada colaborador sabe qual é a sua nota.' }), blocoNfs);
     const salvar = h('button', { type: 'submit', class: 'botao', texto: 'Registrar e distribuir' });
     const campoDe = (id, rotulo, entrada, extra) => h('div', { class: 'campo' + (extra ? ' ' + extra : '') }, h('label', { for: id, texto: rotulo }), entrada);
     const form = h('form', { novalidate: true, onsubmit: ev => {
@@ -3643,16 +3681,23 @@ function telaDiario() {
       if (soDigitos(campoSei.value).length !== 19) { erroRegistro.replaceChildren(caixaAviso('O Nº do SEI está incompleto. Use o formato 00000-00000000/0000-00.')); campoSei.focus(); return; }
       const rateio = campoRateio.checked, repeticoes = Number(campoRepet.value);
       if (rateio && (!Number.isInteger(repeticoes) || repeticoes < 2 || repeticoes > 50)) { erroRegistro.replaceChildren(caixaAviso('Rateio: informe o número de repetições, de 2 a 50.')); campoRepet.focus(); return; }
+      const nfs = rateio ? valoresNfs() : [];
+      if (rateio) {
+        const falta = nfs.map((x, i) => x ? 0 : i + 1).filter(Boolean);
+        if (falta.length) { erroRegistro.replaceChildren(caixaAviso('Rateio: falta o número da NF ' + (falta.length === 1 ? 'da repetição ' : 'das repetições ') + falta.join(', ') + '.')); blocoNfs.querySelector('#d-NF-' + falta[0]).focus(); return; }
+        const iguais = nfs.findIndex((x, i) => nfs.findIndex(y => y.toLowerCase() === x.toLowerCase()) !== i);
+        if (iguais >= 0) { erroRegistro.replaceChildren(caixaAviso('Rateio: o número da NF ' + nfs[iguais] + ' está repetido. Cada linha precisa de uma NF diferente.')); blocoNfs.querySelector('#d-NF-' + (iguais + 1)).focus(); return; }
+      }
       erroRegistro.replaceChildren();
-      const valores = { sei: campoSei.value.trim(), data: campoData.value, fornecedor, colaborador: campoColab.value, rateio, repeticoes: rateio ? repeticoes : '' };
+      const valores = { sei: campoSei.value.trim(), data: campoData.value, fornecedor, colaborador: campoColab.value, rateio, repeticoes: rateio ? repeticoes : '', nfs };
       const quemRecebe = [...presentes];
       campoSei.value = ''; campoForn.value = ''; campoColab.value = ''; campoRateio.checked = false; campoRepet.value = ''; ajustarRateio(); campoSei.focus();   // a tela já fica livre para o próximo
       const envio = {
         titulo: 'Diário, SEI ' + valores.sei,
-        executar: () => chamar('diario.criar', { dados: { PROCESSO_SEI: valores.sei, DATA: valores.data, FORNECEDOR_ID: valores.fornecedor, COLABORADOR_ID: valores.colaborador }, presentes: quemRecebe, rateio: valores.rateio, repeticoes: valores.repeticoes }),
+        executar: () => chamar('diario.criar', { dados: { PROCESSO_SEI: valores.sei, DATA: valores.data, FORNECEDOR_ID: valores.fornecedor, COLABORADOR_ID: valores.colaborador }, presentes: quemRecebe, rateio: valores.rateio, repeticoes: valores.repeticoes, numerosNf: valores.nfs }),
         confirmar: r => {
           const jaTemNota = r.registro.NOTAS.length ? ' Já há nota registrada com este SEI.' : '';
-          if (r.rateio) toque('Processo dividido em ' + r.repeticoes + ' linhas: ' + r.divisao.map(x => x.colaborador + ' ' + x.quantidade).join(', ') + '.' + jaTemNota, 8000);
+          if (r.rateio) toque('Processo dividido em ' + r.repeticoes + ' linhas: ' + r.divisao.map(x => x.colaborador + ' ' + x.quantidade).join(', ') + '.' + jaTemNota + (r.avisos && r.avisos.length ? ' ' + r.avisos.join(' ') : ''), r.avisos && r.avisos.length ? 14000 : 8000);
           else toque('Processo enviado para ' + r.colaborador + (r.automatico ? ' (distribuição automática).' : '.') + jaTemNota, 5000);
           if (!campoSei.isConnected) return;   // a pessoa saiu da tela: a próxima abertura já lê os dados novos
           const data = r.registro.DATA;
@@ -3712,18 +3757,20 @@ function telaDiario() {
     const forn = comboBusca({ id: 'de-FORNECEDOR_ID', opcoes: opcoesFornecedor(), valor: r.FORNECEDOR_ID, placeholder: 'Digite o nome ou o CNPJ do fornecedor…' });
     const colab = h('select', { id: 'de-COLABORADOR_ID' }, ((dados.referencias || {}).COLABORADOR_ID || []).filter(o => o.ativo || o.id === r.COLABORADOR_ID)
       .map(o => h('option', { value: o.id, selected: o.id === r.COLABORADOR_ID, texto: String(o.rotulo).split(' — ').slice(-1)[0] + (o.ativo ? '' : ' (inativo)') })));
+    const nf = r.RATEIO_TOTAL ? h('input', { type: 'text', id: 'de-NUMERO_NF', maxlength: '40', autocomplete: 'off', value: r.NUMERO_NF || '' }) : null;
     const salvar = h('button', { type: 'submit', class: 'botao', texto: 'Salvar alterações' });
     let janela;
     const campoDe = (id, rotulo, entrada) => h('div', { class: 'campo' }, h('label', { for: id, texto: rotulo }), entrada);
     const form = h('form', { novalidate: true, onsubmit: ev => {
       ev.preventDefault();
+      if (nf && !nf.value.trim()) { erro.replaceChildren(caixaAviso('No rateio, o número da NF é obrigatório.')); nf.focus(); return; }
       if (!forn.value && forn.entrada.value.trim()) { erro.replaceChildren(caixaAviso('Escolha o fornecedor na lista que aparece ao digitar.')); return; }
       enviar(salvar, erro, 'Salvando…', async () => {
-        await chamar('diario.atualizar', { ID: r.ID, dados: { PROCESSO_SEI: sei.value.trim(), DATA: data.value, FORNECEDOR_ID: forn.value, COLABORADOR_ID: colab.value } });
+        await chamar('diario.atualizar', { ID: r.ID, dados: Object.assign({ PROCESSO_SEI: sei.value.trim(), DATA: data.value, FORNECEDOR_ID: forn.value, COLABORADOR_ID: colab.value }, nf ? { NUMERO_NF: nf.value.trim() } : {}) });
         janela.close(); await recarregar(); toque('Alterações salvas.');
       });
     } },
-      h('div', { class: 'jan-corpo' }, h('h2', { texto: 'Editar processo' }), erro, campoDe('de-PROCESSO_SEI', 'Nº do SEI', sei), campoDe('de-DATA', 'Data do processo', data), campoDe('de-FORNECEDOR_ID', 'Fornecedor', forn), campoDe('de-COLABORADOR_ID', 'Colaborador', colab)),
+      h('div', { class: 'jan-corpo' }, h('h2', { texto: 'Editar processo' }), erro, campoDe('de-PROCESSO_SEI', 'Nº do SEI', sei), campoDe('de-DATA', 'Data do processo', data), campoDe('de-FORNECEDOR_ID', 'Fornecedor', forn), campoDe('de-COLABORADOR_ID', 'Colaborador', colab), nf ? campoDe('de-NUMERO_NF', 'Nº da NF (rateio ' + r.RATEIO_PARTE + ' de ' + r.RATEIO_TOTAL + ')', nf) : null),
       h('div', { class: 'jan-pe' }, h('button', { type: 'button', class: 'botao claro', texto: 'Cancelar', onclick: () => janela.close() }), salvar));
     janela = abrirJanela(form);
   }
@@ -3741,6 +3788,8 @@ function telaDiario() {
       h('td', { 'data-rotulo': 'Situação' }, h('span', { class: 'selos' },
         h('span', { class: 'selo ' + (r.SITUACAO === 'LANCADA' ? 'ativo' : 'alerta'), texto: NOMES_SITUACAO[r.SITUACAO] || r.SITUACAO }),
         r.RATEIO_TOTAL ? h('span', { class: 'selo', title: 'Este processo foi dividido entre colaboradores (rateio)', texto: 'Rateio ' + r.RATEIO_PARTE + ' de ' + r.RATEIO_TOTAL }) : null,
+        r.RATEIO_TOTAL && r.NUMERO_NF ? h('span', { class: 'selo ativo', title: 'Número da NF desta linha', texto: 'NF ' + r.NUMERO_NF }) : null,
+        r.RATEIO_TOTAL && !r.NUMERO_NF && r.STATUS === 'ATIVO' ? h('span', { class: 'selo amarelo', title: 'Rateio feito antes da versão 2.4. Use Editar e informe o número da NF desta linha. As notas já lançadas não mudam.', texto: 'Falta a NF' }) : null,
         r.STATUS === 'INATIVO' ? h('span', { class: 'selo inativo', texto: 'Excluído' }) : null)),
       h('td', { class: 'acoes' },
         !pode('OPERADOR') ? null : [r.STATUS === 'ATIVO' ? h('button', { type: 'button', class: 'botao claro pequeno', texto: r.SITUACAO === 'LANCADA' ? 'Marcar pendente' : 'Marcar lançada', 'aria-label': (r.SITUACAO === 'LANCADA' ? 'Marcar como pendente o processo ' : 'Marcar como lançado o processo ') + r.PROCESSO_SEI, onclick: () => mudarSituacao(r) }) : null,
@@ -4772,7 +4821,7 @@ const RELATORIOS = [
   { chave: 'mv', nome: 'Pendentes e lançadas no MV', texto: 'Cada nota com a situação no MV. Mostra o que ainda falta lançar.' },
   { chave: 'retencoes', nome: 'Retenções por imposto', texto: 'Total de INSS, IRRF, ISS e CSRF de cada competência.' },
   { chave: 'fornecedor', nome: 'Notas por fornecedor', texto: 'Valor bruto, retenções e valor líquido de cada fornecedor.' },
-  { chave: 'detalhado', nome: 'Relatório detalhado', texto: 'Uma linha por nota: datas, valor da nota, valor de cada tributo, total retido e valor líquido.' }
+  { chave: 'detalhado', nome: 'Relatório detalhado', texto: 'Uma linha por nota: datas, valor da nota, valor de cada tributo, total retido, valor líquido e as observações da nota.' }
 ];
 const PERIODOS_RELATORIO = [['COMPETENCIA', 'Competência', 'COMPETENCIA'], ['EMISSAO', 'Data de emissão', 'DATA_EMISSAO'], ['ATESTO', 'Data do atesto', 'DATA_ATESTO'], ['VENCIMENTO', 'Data de vencimento', 'VENCIMENTO']];
 const centavosRel = n => Math.round(Number(n || 0) * 100);
@@ -4822,11 +4871,11 @@ function montarRelatorio(chave, notas, ref, opcoes) {
     const l = [...notas].sort((a, b) => comparar(a.COMPETENCIA || '', b.COMPETENCIA || '') || comparar(razaoDe(forn(a)), razaoDe(forn(b))) || comparar(a.NUMERO_NF, b.NUMERO_NF));
     const moeda = t => ({ t, tipo: 'moeda' });
     return {
-      colunas: [{ t: 'Nº da NF', fixa: true }, { t: 'Processo SEI', fixa: true }, { t: 'Fornecedor', min: 80 }, { t: 'Competência', fixa: true }, { t: 'Emissão', fixa: true }, { t: 'Atesto', fixa: true }, { t: 'Vencimento', fixa: true }, { t: 'Situação no MV', fixa: true },
-        moeda('Valor da NF'), ...(comBases ? siglas.map(s => moeda('Base ' + s)) : []), ...siglas.map(s => moeda(s)), moeda('Total retido'), moeda('Valor líquido')],
+      colunas: [{ t: 'Nº da NF', fixa: true }, { t: 'Processo SEI', fixa: true }, { t: 'Fornecedor', min: 80, medio: true, linhasMax: 3 }, { t: 'Competência', fixa: true }, { t: 'Emissão', fixa: true }, { t: 'Atesto', fixa: true }, { t: 'Vencimento', fixa: true }, { t: 'Situação no MV', fixa: true },
+        moeda('Valor da NF'), ...(comBases ? siglas.map(s => moeda('Base ' + s)) : []), ...siglas.map(s => moeda(s)), moeda('Total retido'), moeda('Valor líquido'), { t: 'Observações', min: 130, longo: true, linhasMax: 12 }],
       linhas: l.map(n => [n.NUMERO_NF, n.PROCESSO_SEI || '', razaoDe(forn(n)), competenciaBr(n.COMPETENCIA), n.DATA_EMISSAO ? dataBr(n.DATA_EMISSAO) : '', n.DATA_ATESTO ? dataBr(n.DATA_ATESTO) : '', n.VENCIMENTO ? dataBr(n.VENCIMENTO) : '',
-        n.SITUACAO === 'LANCADA' ? 'Lançada' : 'Pendente', Number(n.VALOR_BRUTO), ...(comBases ? siglas.map(s => base(n, s)) : []), ...siglas.map(s => imposto(n, s)), Number(n.TOTAL_RETENCOES), Number(n.VALOR_LIQUIDO)]),
-      total: ['Total: ' + nome(l.length), null, null, null, null, null, null, null, somarRel(l, bruto), ...(comBases ? siglas.map(s => somarRel(l, x => base(x, s))) : []), ...siglas.map(s => somarRel(l, x => imposto(x, s))), somarRel(l, ret), somarRel(l, liq)],
+        n.SITUACAO === 'LANCADA' ? 'Lançada' : 'Pendente', Number(n.VALOR_BRUTO), ...(comBases ? siglas.map(s => base(n, s)) : []), ...siglas.map(s => imposto(n, s)), Number(n.TOTAL_RETENCOES), Number(n.VALOR_LIQUIDO), String(n.OBSERVACOES || '').replace(/\s+/g, ' ').trim()]),
+      total: ['Total: ' + nome(l.length), null, null, null, null, null, null, null, somarRel(l, bruto), ...(comBases ? siglas.map(s => somarRel(l, x => base(x, s))) : []), ...siglas.map(s => somarRel(l, x => imposto(x, s))), somarRel(l, ret), somarRel(l, liq), null],
       resumo: [['Notas', String(l.length)], ['Valor das notas', moedaBr(somarRel(l, bruto))], ['Total retido', moedaBr(somarRel(l, ret))], ['Valor líquido', moedaBr(somarRel(l, liq))]]
     };
   }
@@ -5061,7 +5110,7 @@ function gerarPdf(o) {
   }
   const xs = []; larg.reduce((x, w) => { xs.push(x); return x + w; }, MX);
 
-  const linhasDe = (l, negrito) => l.map((v, i) => quebrarTextoPdf(fmt(o.colunas[i], v), larg[i] - 2 * PAD, negrito, TAM, 2));
+  const linhasDe = (l, negrito) => l.map((v, i) => quebrarTextoPdf(fmt(o.colunas[i], v), larg[i] - 2 * PAD, negrito, TAM, o.colunas[i].linhasMax || 2));
   const alturaLinhas = ls => Math.max(1, ...ls.map(x => x.length)) * ENT + 2 * 2.6;
   const cab = o.colunas.map((c, i) => quebrarTextoPdf(c.t, larg[i] - 2 * PAD, true, TAM, 2));
   const alturaCab = alturaLinhas(cab);
@@ -5219,7 +5268,7 @@ function telaRelatorios() {
     botaoExcel.disabled = botaoPdf.disabled = rel.linhas.length === 0;
     const nome = RELATORIOS.find(r => r.chave === atual).nome;
     const celula = (c, v, i) => {
-      const dado = h('td', { 'data-rotulo': c.t, class: c.tipo ? 'num' : (i === 0 ? 'principal' : '') });
+      const dado = h('td', { 'data-rotulo': c.t, class: (c.tipo ? 'num' : (i === 0 ? 'principal' : '')) + (c.fixa ? ' sem-quebra' : '') + (c.medio ? ' texto-medio' : '') + (c.longo ? ' texto-longo' : '') });
       dado.textContent = v === null || v === '' ? '' : (c.tipo === 'moeda' ? moedaBr(v) : String(v));
       return dado;
     };
@@ -5233,11 +5282,14 @@ function telaRelatorios() {
     painelResultado.replaceChildren(
       h('div', { class: 'painel-corpo', style: 'padding-bottom:10px' }, h('h2', { texto: nome }), h('p', { class: 'ajuda-janela', style: 'margin:0', role: 'status', texto: descricaoFiltros() })),
       resumo,
-      h('div', { class: 'tabela-caixa' }, h('table', { class: 'tabela-relatorio' },
-        h('thead', {}, h('tr', {}, rel.colunas.map(c => h('th', { scope: 'col', class: c.tipo ? 'num' : '', texto: c.t })))),
+      h('div', { class: 'tabela-caixa rolavel', tabindex: '0', role: 'region', 'aria-label': 'Tabela do relatório (role para o lado se faltar espaço)' }, h('table', { class: 'tabela-relatorio' },
+        h('thead', {}, h('tr', {}, rel.colunas.map(c => h('th', { scope: 'col', class: (c.tipo ? 'num' : '') + (c.fixa ? ' sem-quebra' : ''), texto: c.t })))),
         h('tbody', {}, pagina.map(l => h('tr', {}, l.map((v, i) => celula(rel.colunas[i], v, i))))),
         h('tfoot', {}, h('tr', { class: 'rel-total' }, rel.total.map((v, i) => { const c = rel.colunas[i]; const t = h('td', { 'data-rotulo': c.t, class: c.tipo ? 'num' : '' }); t.textContent = v === null ? '' : (c.tipo === 'moeda' ? moedaBr(v) : String(v)); return t; }))))),
+      h('p', { class: 'ajuda-janela dica-rolagem', hidden: true, texto: 'A tabela é larga. Role para o lado para ver todas as colunas. A coluna Nº da NF fica fixa.' }),
       pag.el);
+    const caixaTabela = painelResultado.querySelector('.tabela-caixa.rolavel'), dicaRolagem = painelResultado.querySelector('.dica-rolagem');
+    if (caixaTabela && dicaRolagem) dicaRolagem.hidden = !(caixaTabela.scrollWidth > caixaTabela.clientWidth + 1 && window.matchMedia('(min-width: 861px)').matches);
   }
 
   function baixar(formato) {
