@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:8000; base-uri 'none'; form-action 'none'">
+<title>Migrar dados — Sistema de Notas Fiscais</title>
+<style>
+  :root { --azul: #1F5A7F; --azul-claro: #4491C1; --laranja: #E17611; --cinza: #5F6B73; --linha: #cfd8dd; --fundo: #f4f7f9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; color: #1c2a33; background: var(--fundo); }
+  header { background: var(--azul); color: #fff; padding: 16px 20px; border-bottom: 4px solid var(--azul-claro); }
+  header h1 { margin: 0; font-size: 1.25rem; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+  section { background: #fff; border: 1px solid var(--linha); border-radius: 8px; padding: 16px 18px; margin-top: 16px; }
+  section h2 { margin: 0 0 8px; font-size: 1.05rem; color: var(--azul); }
+  label { display: block; font-weight: 600; margin-top: 10px; }
+  input[type=text], input[type=email], input[type=password], input[type=file] { width: 100%; padding: 9px 10px; border: 1px solid #9fb0b9; border-radius: 6px; font: inherit; margin-top: 4px; }
+  button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 6px; border: 0; background: var(--azul); color: #fff; cursor: pointer; margin-top: 12px; }
+  button.perigo { background: var(--laranja); }
+  button:disabled { background: #9aa7ae; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--laranja); outline-offset: 2px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--linha); }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .aviso { background: #fff4e5; border: 1px solid #f1c27d; border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+  .erro { background: #fdecea; border: 1px solid #e5a29b; border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+  .ok { background: #e8f6ec; border: 1px solid #9fd2ad; border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+  .barra { height: 12px; background: #e3e9ed; border-radius: 6px; overflow: hidden; margin-top: 10px; }
+  .barra > div { height: 100%; width: 0; background: var(--azul-claro); transition: width .2s; }
+  .oculto { display: none; }
+  small { color: var(--cinza); }
+</style>
+</head>
+<body>
+<header><h1>Migrar os dados da planilha para o novo sistema</h1></header>
+<main>
+  <section id="passo1">
+    <h2>1. Entre como administrador</h2>
+    <p>Use o e-mail e a senha do administrador do <strong>novo</strong> sistema (o que você criou na instalação).
+       Se o sistema ainda pediu para trocar a senha, entre primeiro pela tela normal e troque, depois volte aqui.</p>
+    <label for="endereco">Endereço da função do Supabase</label>
+    <input type="text" id="endereco" value="http://127.0.0.1:8000/" autocomplete="off" spellcheck="false">
+    <label for="email">E-mail</label>
+    <input type="email" id="email" autocomplete="username">
+    <label for="senha">Senha</label>
+    <input type="password" id="senha" autocomplete="current-password">
+    <button type="button" id="entrar">Entrar</button>
+    <div id="msg1"></div>
+  </section>
+
+  <section id="passo2" class="oculto">
+    <h2>2. Escolha o arquivo exportado</h2>
+    <p>É o arquivo <strong>nf_exportacao_…json</strong> que o <code>Exportar.gs</code> criou no seu Google Drive.</p>
+    <label for="arquivo">Arquivo</label>
+    <input type="file" id="arquivo" accept=".json,application/json">
+    <div id="msg2"></div>
+  </section>
+
+  <section id="passo3" class="oculto">
+    <h2>3. Importar</h2>
+    <div class="aviso"><strong>Atenção:</strong> isto <strong>substitui</strong> os dados do novo sistema (notas, cadastros, histórico) pelos da planilha.
+      A planilha antiga não é alterada. Os usuários são gravados por último; depois disso você entra de novo, com as senhas que já usava.</div>
+    <label><input type="checkbox" id="entendi"> Entendi que os dados do novo sistema serão substituídos.</label>
+    <button type="button" id="importar" class="perigo" disabled>Importar agora</button>
+    <div class="barra" aria-hidden="true"><div id="progresso"></div></div>
+    <p id="andamento" aria-live="polite"></p>
+    <div id="msg3"></div>
+  </section>
+
+  <section id="passo4" class="oculto">
+    <h2>4. Entre de novo e confira</h2>
+    <p>Os usuários agora são os da planilha. Entre com o <strong>e-mail e a senha que você usava na planilha</strong> (perfil administrador).</p>
+    <label for="email2">E-mail</label>
+    <input type="email" id="email2" autocomplete="username">
+    <label for="senha2">Senha</label>
+    <input type="password" id="senha2" autocomplete="current-password">
+    <button type="button" id="conferir">Entrar e conferir</button>
+    <div id="msg4"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+'use strict';
+/* Plano da migração: transforma o arquivo exportado do Apps Script em uma lista de pedidos para o sistema novo.
+ * Primeiro limpa as tabelas (das "filhas" para as "pais"), depois grava (das "pais" para as "filhas").
+ * A tabela USUARIOS vai por último e não é limpada (quem está importando está usando uma conta dela). */
+const ORDEM_DAS_TABELAS = ['IMPOSTOS', 'FORNECEDORES', 'SERVICOS', 'OFICINAS', 'CENTROS_CUSTO', 'COLABORADORES', 'USUARIOS',
+  'CONTRATOS', 'FORNECEDOR_SERVICOS', 'FORNECEDOR_IMPOSTOS', 'DIARIO', 'NOTAS_FISCAIS', 'NOTA_IMPOSTOS', 'HISTORICO', 'LOGS'];
+
+function planejarEnvios_(exportacao, limiteBytes) {
+  limiteBytes = limiteBytes || 1500000;
+  if (!exportacao || exportacao.formato !== 'nf-exportacao-1' || !exportacao.tabelas) {
+    throw new Error('Este arquivo não parece ser a exportação do sistema (esperado: formato nf-exportacao-1).');
+  }
+  ORDEM_DAS_TABELAS.forEach(function (t) {
+    if (!Array.isArray(exportacao.tabelas[t])) throw new Error('O arquivo não traz a tabela ' + t + '. Exporte de novo.');
+  });
+  const pedidos = [];
+  ORDEM_DAS_TABELAS.slice().reverse().forEach(function (t) {
+    if (t !== 'USUARIOS') pedidos.push({ fase: 'limpar', tabela: t, limpar: true, linhas: [] });
+  });
+  const cargas = ORDEM_DAS_TABELAS.filter(function (t) { return t !== 'USUARIOS'; }).concat(['USUARIOS']);
+  cargas.forEach(function (t) {
+    let linhas = exportacao.tabelas[t].slice();
+    if (t === 'CENTROS_CUSTO') {   // quem tem "pai" vai depois do pai
+      linhas.sort(function (a, b) { return (a.CENTRO_PAI_ID ? 1 : 0) - (b.CENTRO_PAI_ID ? 1 : 0); });
+    }
+    let atual = [], tamanho = 0;
+    linhas.forEach(function (l) {
+      const n = JSON.stringify(l).length;
+      if (atual.length && (atual.length >= 2000 || tamanho + n > limiteBytes)) {
+        pedidos.push({ fase: 'gravar', tabela: t, limpar: false, linhas: atual });
+        atual = []; tamanho = 0;
+      }
+      atual.push(l); tamanho += n;
+    });
+    if (atual.length) pedidos.push({ fase: 'gravar', tabela: t, limpar: false, linhas: atual });
+  });
+  return pedidos;
+}
+
+
+const $ = id => document.getElementById(id);
+let token = null, exportacao = null, pedidos = [];
+
+function aviso(alvo, classe, texto) { const d = document.createElement('div'); d.className = classe; d.textContent = texto; $(alvo).replaceChildren(d); }
+
+async function chamar(acao, dados) {
+  const url = $('endereco').value.trim();
+  const corpo = { acao: acao, dados: dados || {} };
+  if (token && acao !== 'entrar') corpo.token = token;
+  let r;
+  try {
+    r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo), credentials: 'omit' });
+  } catch (e) { throw new Error('Não consegui falar com o sistema. Confira o endereço e a internet.'); }
+  let j;
+  try { j = await r.json(); } catch (e) { throw new Error('O sistema deu uma resposta inesperada. Confira o endereço.'); }
+  if (!j.ok) throw new Error(j.erro || 'Erro desconhecido.');
+  return j.dados;
+}
+
+$('entrar').addEventListener('click', async () => {
+  $('entrar').disabled = true;
+  try {
+    const r = await chamar('entrar', { email: $('email').value.trim(), senha: $('senha').value });
+    if (r.trocarSenha) throw new Error('Este usuário ainda precisa trocar a senha. Entre pela tela normal do sistema, troque a senha e volte aqui.');
+    if (r.usuario.PERFIL !== 'ADMIN') throw new Error('Só o administrador pode migrar os dados.');
+    token = r.token; $('senha').value = '';
+    aviso('msg1', 'ok', 'Entrou como ' + r.usuario.NOME + '.');
+    $('passo2').classList.remove('oculto');
+  } catch (e) { aviso('msg1', 'erro', e.message); }
+  $('entrar').disabled = false;
+});
+
+$('arquivo').addEventListener('change', async () => {
+  const f = $('arquivo').files[0]; if (!f) return;
+  try {
+    exportacao = JSON.parse(await f.text());
+    pedidos = planejarEnvios_(exportacao);
+    const linhas = ORDEM_DAS_TABELAS.map(t => '<tr><td>' + t + '</td><td class="n">' + exportacao.tabelas[t].length + '</td></tr>').join('');
+    $('msg2').innerHTML = '<div class="ok">Arquivo lido. Gerado em ' + String(exportacao.geradoEm).replace(/[<>&]/g, '') + '.</div><table><thead><tr><th>Tabela</th><th class="n">Registros</th></tr></thead><tbody>' + linhas + '</tbody></table>';
+    $('passo3').classList.remove('oculto');
+  } catch (e) { exportacao = null; $('passo3').classList.add('oculto'); aviso('msg2', 'erro', e.message); }
+});
+
+$('conferir').addEventListener('click', async () => {
+  $('conferir').disabled = true;
+  try {
+    const r = await chamar('entrar', { email: $('email2').value.trim(), senha: $('senha2').value });
+    if (r.trocarSenha) throw new Error('Este usuário precisa trocar a senha. Entre pela tela normal do sistema, troque e volte aqui.');
+    if (r.usuario.PERFIL !== 'ADMIN') throw new Error('Entre com um usuário administrador.');
+    token = r.token; $('senha2').value = '';
+    const c = (await chamar('migracao.conferir', {})).contagens || {};
+    let diferentes = 0;
+    const linhas = ORDEM_DAS_TABELAS.map(t => {
+      const esperado = exportacao.tabelas[t].length, achado = Number(c[t]);
+      // LOGS ganha linhas novas (o login e a importação gravam registros), por isso aceita "pelo menos".
+      const bate = t === 'LOGS' ? achado >= esperado : achado === esperado;
+      if (!bate) diferentes++;
+      return '<tr><td>' + t + '</td><td class="n">' + esperado + '</td><td class="n">' + (isNaN(achado) ? '?' : achado) + '</td><td>' + (bate ? 'confere' : 'DIFERENTE') + '</td></tr>';
+    }).join('');
+    $('msg4').innerHTML = (diferentes ? '<div class="erro">Há ' + diferentes + ' tabela(s) com número diferente. Rode a importação de novo.</div>' : '<div class="ok">Tudo confere. Pode usar o sistema novo.</div>')
+      + '<table><thead><tr><th>Tabela</th><th class="n">No arquivo</th><th class="n">No sistema novo</th><th>Resultado</th></tr></thead><tbody>' + linhas + '</tbody></table>';
+  } catch (e) { aviso('msg4', 'erro', e.message); }
+  $('conferir').disabled = false;
+});
+
+$('entendi').addEventListener('change', () => { $('importar').disabled = !$('entendi').checked; });
+
+$('importar').addEventListener('click', async () => {
+  $('importar').disabled = true; $('entendi').disabled = true;
+  const total = pedidos.length;
+  try {
+    for (let i = 0; i < total; i++) {
+      const p = pedidos[i];
+      $('andamento').textContent = (p.fase === 'limpar' ? 'Limpando ' : 'Gravando ') + p.tabela + (p.fase === 'gravar' ? ' (' + p.linhas.length + ' registros)' : '') + '…   (' + (i + 1) + ' de ' + total + ')';
+      await chamar('migracao.importar', { tabela: p.tabela, limpar: p.limpar, linhas: p.linhas });
+      $('progresso').style.width = Math.round((i + 1) / total * 100) + '%';
+    }
+    $('progresso').style.width = '100%';
+    $('andamento').textContent = '';
+    token = null;
+    aviso('msg3', 'ok', 'Importação concluída. Falta só conferir (passo 4).');
+    $('passo4').classList.remove('oculto');
+  } catch (e) {
+    aviso('msg3', 'erro', 'A importação parou: ' + e.message + ' Nada se perde: você pode tentar de novo (os registros são substituídos, não repetidos).');
+    $('importar').disabled = false; $('entendi').disabled = false;
+  }
+});
+})();
+</script>
+</body>
+</html>
