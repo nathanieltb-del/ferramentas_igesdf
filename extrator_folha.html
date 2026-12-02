@@ -1017,7 +1017,7 @@
       const contas = buscarContas(e.secao, e.codigo);
       const setor = buscarSetor(e.arquivo, e.secao);
       return {
-        ...e, valorNum: parseValor(e.valor), debito: contas.debito, credito: contas.credito,
+        ...e, valorNum: parseValor(e.valor), debito: contas.debito, credito: contas.credito, observacao: contas.obs,
         setorDebito: setor, setorCredito: setor,
       };
     });
@@ -1028,14 +1028,14 @@
 
     // --- Eventos (aba principal, uma linha por evento) — este é o arquivo
     // principal do usuário; não inserir aqui nenhum dado do plano de contas. ---
-    const eventosHeader = ["Origem", "Local Contábil", "Competência", "Evento", "Descrição", "Débito", "Crédito", "Código do setor de débito", "Código do setor de crédito", "Valor (R$)"];
+    const eventosHeader = ["Origem", "Local Contábil", "Competência", "Evento", "Descrição", "Débito", "Crédito", "Código do setor de débito", "Código do setor de crédito", "Valor (R$)", "Observações"];
     const eventosAOA = [eventosHeader, ...enriched.map(e => [
       e.arquivo, e.secao, e.competencia || '—', Number(e.codigo), e.descricao,
       e.debito ? Number(e.debito) : '', e.credito ? Number(e.credito) : '',
-      e.setorDebito, e.setorCredito, e.valorNum,
+      e.setorDebito, e.setorCredito, e.valorNum, e.observacao || '',
     ])];
     const wsEventos = XLSX.utils.aoa_to_sheet(eventosAOA);
-    wsEventos['!cols'] = [{ wch: 26 }, { wch: 20 }, { wch: 13 }, { wch: 10 }, { wch: 48 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 16 }];
+    wsEventos['!cols'] = [{ wch: 26 }, { wch: 20 }, { wch: 13 }, { wch: 10 }, { wch: 48 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 40 }];
     wsEventos['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: eventosAOA.length - 1, c: eventosHeader.length - 1 } }) };
     XLSX.utils.book_append_sheet(wb, wsEventos, "Eventos");
 
@@ -2082,7 +2082,7 @@
     const linha = mapeamentoContabil.find(m =>
       String(m.evento).trim() === cod && centroCorresponde(m.centro, secao)
     );
-    return linha ? { debito: linha.debito || '', credito: linha.credito || '' } : { debito: '', credito: '' };
+    return linha ? { debito: linha.debito || '', credito: linha.credito || '', obs: linha.obs || '' } : { debito: '', credito: '', obs: '' };
   }
 
 
@@ -4139,7 +4139,7 @@
         const kEvento = findKey(row, ['Evento', 'Codigo', 'Código']);
         const kDebito = findKey(row, ['Debito', 'Débito']);
         const kCredito = findKey(row, ['Credito', 'Crédito']);
-        const kObs = findKey(row, ['Observacao', 'Observação', 'Obs']);
+        const kObs = findKey(row, ['Observacao', 'Observação', 'Observações', 'Observacoes', 'Obs']);
         if (!kCentro || !kEvento) continue;
         mapeamentoContabil.push({
           centro: String(row[kCentro] ?? '').trim(),
@@ -4221,7 +4221,7 @@
           evento: String(normalizarChaveObjeto(r, ['Evento']) ?? '').trim(),
           debito: String(normalizarChaveObjeto(r, ['Debito', 'Débito']) ?? '').trim(),
           credito: String(normalizarChaveObjeto(r, ['Credito', 'Crédito']) ?? '').trim(),
-          obs: String(normalizarChaveObjeto(r, ['Observacao', 'Observação', 'Obs']) ?? '').trim(),
+          obs: String(normalizarChaveObjeto(r, ['Observacao', 'Observação', 'Observações', 'Observacoes', 'Obs']) ?? '').trim(),
         })).filter(m => m.centro && m.evento);
         qtdMapeamento = mapeamentoContabil.length;
         renderMapeamento();
