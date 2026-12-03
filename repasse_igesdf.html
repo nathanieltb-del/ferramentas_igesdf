@@ -621,6 +621,14 @@ function corDaFonte(fonte, listaFontes) {
    SINCRONIZAÇÃO COM GOOGLE SHEETS
    ============================================================ */
 let syncTimer = null;
+/* PROTEÇÃO CONTRA PERDA DE DADOS: o sistema só grava na planilha depois de ter LIDO a planilha com sucesso
+   nesta sessão. Se a leitura falhar (sem internet, permissão, link errado), nada é gravado — assim um navegador
+   sem dados nunca apaga a planilha. */
+let sheetsLeituraOk = false;
+let sheetsConhecidos = { lanc: 0, parc: 0 };
+function contarLocais() {
+  return { lanc: state.parcelas.reduce((s, p) => s + (p.lancamentos || []).length, 0), parc: state.parcelas.length };
+}
 function agendarSync() {
   if (!SHEETS_API_URL) return;
   clearTimeout(syncTimer);
@@ -645,15 +653,28 @@ function setSyncStatus(kind, msg) {
 }
 async function sincronizarAgora() {
   if (!SHEETS_API_URL) return;
+  if (!sheetsLeituraOk) {
+    setSyncStatus("error", "Planilha não lida: gravação suspensa para proteger os dados. Recarregue a página.");
+    return;
+  }
+  let forcar = false;
+  const loc = contarLocais();
+  if (sheetsConhecidos.lanc >= 10 && loc.lanc < sheetsConhecidos.lanc * 0.5) {
+    const ok = confirm("ATENÇÃO: este navegador tem " + loc.lanc + " recebimentos, mas a planilha tinha " + sheetsConhecidos.lanc +
+      ".\n\nGravar agora vai APAGAR os recebimentos que faltam na planilha.\n\nClique em Cancelar para proteger a planilha (recomendado).");
+    if (!ok) { setSyncStatus("error", "Gravação cancelada: poucos recebimentos neste navegador. Recarregue a página."); return; }
+    forcar = true;
+  }
   setSyncStatus("syncing", "Sincronizando…");
   try {
     const res = await fetch(SHEETS_API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "syncAll", payload: buildSyncPayload() }),
+      body: JSON.stringify({ action: "syncAll", forcar: forcar, payload: buildSyncPayload() }),
     });
     const json = await res.json();
     if (json.error) throw new Error(json.error);
+    sheetsConhecidos = loc;
     setSyncStatus("ok", "Sincronizado às " + new Date().toLocaleTimeString("pt-BR").slice(0, 5));
   } catch (err) {
     setSyncStatus("error", "Falha ao sincronizar (dados salvos localmente)");
@@ -667,6 +688,7 @@ async function carregarDeSheets() {
     const json = await res.json();
     if (json.error) throw new Error(json.error);
     const data = json.data;
+    sheetsLeituraOk = true; // leitura funcionou (mesmo que a planilha esteja vazia)
     if (!data || !data.instrumentos || !data.instrumentos.length) return false; // planilha vazia: mantém local/seed
     // Descontos vêm da planilha (coluna DescontosJSON). Se a planilha ainda não os tem (versão antiga do Code.gs),
     // preserva os descontos que já existem neste navegador, para não perdê-los.
@@ -690,6 +712,7 @@ async function carregarDeSheets() {
     atualizarFonteOpcoes();
     reaplicarAdiantamentos();
     db.save(state.instrumentos, state.parcelas, state.tiposCustom, state.adiantamentos, state.fontes);
+    sheetsConhecidos = contarLocais();
     setSyncStatus("ok", "Carregado da planilha");
     return true;
   } catch (err) {
@@ -2852,8 +2875,10 @@ async function init() {
     if (carregou) {
       state.anoAtual = anoComDadosMaisRecente();
       renderAll();
+    } else if (sheetsLeituraOk) {
+      agendarSync(); // planilha realmente vazia (leitura ok): envia os dados locais/seed pra lá
     } else {
-      agendarSync(); // planilha vazia/config nova: envia os dados locais/seed pra lá
+      setSyncStatus("error", "Não foi possível ler a planilha. Nada foi gravado. Verifique o link do Apps Script e recarregue.");
     }
     setInterval(sincronizarAgora, SYNC_INTERVAL_MS);
   }
