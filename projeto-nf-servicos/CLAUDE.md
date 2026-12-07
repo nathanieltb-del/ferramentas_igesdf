@@ -82,13 +82,14 @@ Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabas
   1. Base "valor bruto menos outro imposto" (`TIPO_BASE = DEDUZIDA` + `IMPOSTO_DEDUZIDO_ID` em `FORNECEDOR_IMPOSTOS`). Cálculo em ordem de dependência; valor descontado = imposto calculado (antes do mínimo); sem o imposto na nota, usa o bruto com aviso; trava círculo e CSRF.
   2. Impostos PIS, COFINS e CSLL (SQL 11 e instalação nova: 7 impostos). Relatórios e lista de notas: colunas fixas INSS, IRRF, ISS, CSRF + as que aparecerem nas notas.
   3. Diário abre com "De" = dia 1º do mês e "Até" = hoje.
-  4. Nota em atraso: `CHEGOU_EM_ATRASO` (SIM/NAO) e `DATA_CHEGADA` (obrigatória com a marca, até hoje e não antes da emissão). Relatório "Notas em atraso" (períodos: competência, emissão, atesto, vencimento, data em que chegou).
+  4. Tela do MV: bases do PIS, COFINS e CSLL depois da base do ISS, quando a nota tem esses impostos (CSRF fica fora).
+  5. Nota em atraso: `CHEGOU_EM_ATRASO` (SIM/NAO) e `DATA_CHEGADA` (obrigatória com a marca, até hoje e não antes da emissão). Relatório "Notas em atraso" (períodos: competência, emissão, atesto, vencimento, data em que chegou).
 - Para publicar a 2.5: rodar `entrega/11_base_deduzida_e_nota_atraso.sql`, depois colar `entrega/index.ts`, depois publicar a tela. Veja `entrega/GUIA_V2_5_TRIBUTOS_ATRASO.md`.
 - O `index.ts` (cerca de 280 KB) é colado pelo Nathaniel no painel do Supabase: a ferramenta de publicar função exige o arquivo inteiro dentro do pedido, com risco de erro.
 
 ## Riscos conhecidos
 - 2.5: relatórios com colunas variáveis (PIS/COFINS/CSLL só aparecem se houver no período) mudam o formato do Excel.
-- 2.5: só INSS, IRRF e ISS têm campo para alterar a base à mão na nota. A tela do MV continua só com as bases do INSS, IRRF e ISS.
+- 2.5: só INSS, IRRF e ISS têm campo para alterar a base à mão na nota. A tela do MV mostra as bases do PIS, COFINS e CSLL (só se a nota tem o imposto) e elas entram no "Copiar tudo": quem cola o "Copiar tudo" no MV recebe linhas a mais nessas notas.
 - 2.5: voltar à função 2.4 com fornecedor usando base DEDUZIDA faz a função antiga pedir a base à mão.
 - 2.4: "Copiar tudo" inclui o Vlr líquido; rateios antigos só se corrigem editando cada linha; não dá para voltar ao CNPJ único se já houver CNPJ repetido; o CPRB mostrado é a marca do cadastro.
 

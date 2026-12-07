@@ -3232,10 +3232,17 @@ function acaoNotasMv_(ctx, d) {
   const siglaPorId = {};
   ler_('IMPOSTOS').forEach(function (i) { siglaPorId[i.ID] = String(i.SIGLA).toUpperCase(); });
   const base = { INSS: 0, IRRF: 0, ISS: 0 };
+  // PIS, COFINS e CSLL: a base só aparece (e entra no "Copiar tudo") quando a nota tem o imposto.
+  const EXTRAS_MV = ['PIS', 'COFINS', 'CSLL'];
+  const extra = {};
   ler_('NOTA_IMPOSTOS').forEach(function (o) {
     if (o.NOTA_ID !== nota.ID || o.STATUS !== 'ATIVO') return;
     const sg = siglaPorId[o.IMPOSTO_ID];
     if (Object.prototype.hasOwnProperty.call(base, sg) && !vazio_(o.BASE_CALCULO)) base[sg] += Number(o.BASE_CALCULO) || 0;
+    if (EXTRAS_MV.indexOf(sg) >= 0) extra[sg] = (extra[sg] || 0) + (vazio_(o.BASE_CALCULO) ? 0 : Number(o.BASE_CALCULO) || 0);
+  });
+  const basesExtras = EXTRAS_MV.filter(function (sg) { return extra[sg] !== undefined; }).map(function (sg) {
+    return { rotulo: 'Base do ' + sg + ' (R$)', valor: numeroBr_(dinheiro_(extra[sg])) };
   });
   const forn = obter_('FORNECEDORES', nota.FORNECEDOR_ID) || {};
   const serv = obter_('SERVICOS', nota.SERVICO_ID) || null;
@@ -3262,14 +3269,15 @@ function acaoNotasMv_(ctx, d) {
       { rotulo: 'Vlr líquido da NF', valor: numeroBr_(nota.VALOR_LIQUIDO) },
       { rotulo: 'Base do INSS (R$)', valor: numeroBr_(dinheiro_(base.INSS)) },
       { rotulo: 'Base do IRRF (R$)', valor: numeroBr_(dinheiro_(base.IRRF)) },
-      { rotulo: 'Base do ISS (R$)', valor: numeroBr_(dinheiro_(base.ISS)) },
+      { rotulo: 'Base do ISS (R$)', valor: numeroBr_(dinheiro_(base.ISS)) }
+    ].concat(basesExtras, [
       { rotulo: 'Fornecedor é contribuinte da CPRB?', valor: forn.CPRB === 'SIM' ? 'Sim' : 'Não', soInformacao: true },
       { rotulo: 'Observações', valor: nota.CONTRATO },
       campo('Código de Serviço', ps.valor, ps.descricao),
       campo('Código do CC', pc.valor, pc.descricao),
       { rotulo: 'Data de Vencimento', valor: dataBr_(nota.VENCIMENTO) },
       { rotulo: 'Observação', valor: nota.HISTORICO_MV }
-    ],
+    ]),
     avisos: avisos
   };
 }
