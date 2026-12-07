@@ -76,28 +76,33 @@ Atenção: o conector da conta dá acesso a **todos** os projetos do Supabase de
 
 Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabase (supabase.com/docs/guides/ai-tools/mcp). Confira lá se algo falhar.
 
-## Estado atual (01/12/2026)
-- **Publicadas:** versões 2.1, 2.2 e 2.3 (rateio). O SQL 09 já foi executado.
-- **Versão 2.4: pronta e testada, NÃO publicada.** Falta a ordem "pode publicar". Contém:
-  1. CNPJ repetido de fornecedor só alerta (não bloqueia). Na importação, a chave é CNPJ + razão social.
-  2. Rateio exige o número da NF de cada linha. A situação (pendente/lançada) vale por linha.
-  3. Tela "Dados para lançar no MV": mostra o "Vlr líquido da NF" (copiável) e "Fornecedor é contribuinte da CPRB?" (só informação, fora do "Copiar tudo").
-  4. Relatório detalhado: coluna Observações (tela, Excel e PDF) e tabela ajustada ao cartão.
-  5. Rateios antigos (v2.3) sem NF ganham o selo "Falta a NF" e se corrigem pelo botão Editar do Diário, sem mexer nas notas.
-- Para publicar a 2.4: rodar `entrega/10_cnpj_repetido_e_nf_rateio.sql`, depois colar `entrega/index.ts`, depois publicar a tela. Veja `entrega/GUIA_V2_4_CNPJ_NF_MV.md`.
+## Estado atual (07/12/2026)
+- **Publicadas:** versões 2.1 a 2.4. A 2.4 foi publicada em 01/12/2026 (SQL 10 rodado, função `nf` versão 16, tela no `main`).
+- **Versão 2.5: pronta e testada, NÃO publicada.** Está no ramo `v2.5`. Falta a ordem "pode publicar". Contém:
+  1. Base "valor bruto menos outro imposto" (`TIPO_BASE = DEDUZIDA` + `IMPOSTO_DEDUZIDO_ID` em `FORNECEDOR_IMPOSTOS`). Cálculo em ordem de dependência; valor descontado = imposto calculado (antes do mínimo); sem o imposto na nota, usa o bruto com aviso; trava círculo e CSRF.
+  2. Impostos PIS, COFINS e CSLL (SQL 11 e instalação nova: 7 impostos). Relatórios e lista de notas: colunas fixas INSS, IRRF, ISS, CSRF + as que aparecerem nas notas.
+  3. Diário abre com "De" = dia 1º do mês e "Até" = hoje.
+  4. Nota em atraso: `CHEGOU_EM_ATRASO` (SIM/NAO) e `DATA_CHEGADA` (obrigatória com a marca, até hoje e não antes da emissão). Relatório "Notas em atraso" (períodos: competência, emissão, atesto, vencimento, data em que chegou).
+- Para publicar a 2.5: rodar `entrega/11_base_deduzida_e_nota_atraso.sql`, depois colar `entrega/index.ts`, depois publicar a tela. Veja `entrega/GUIA_V2_5_TRIBUTOS_ATRASO.md`.
+- O `index.ts` (cerca de 280 KB) é colado pelo Nathaniel no painel do Supabase: a ferramenta de publicar função exige o arquivo inteiro dentro do pedido, com risco de erro.
 
-## Riscos conhecidos da 2.4
-- "Copiar tudo" agora inclui o Vlr líquido. Pode mudar a ordem de quem cola no SoulMV.
-- Importação por CNPJ com dois cadastros ativos dá erro que cita os nomes.
-- Rateios antigos continuam errados até alguém editar cada linha. O botão "Marcar lançada" de linha antiga muda todas as notas do processo.
-- Não dá para voltar ao CNPJ único se já existirem CNPJs repetidos.
-- O CPRB mostrado é a marca do cadastro do fornecedor, não um cálculo da nota.
-- Em tela estreita, a tabela do relatório rola para o lado dentro do cartão.
+## Riscos conhecidos
+- 2.5: relatórios com colunas variáveis (PIS/COFINS/CSLL só aparecem se houver no período) mudam o formato do Excel.
+- 2.5: só INSS, IRRF e ISS têm campo para alterar a base à mão na nota. A tela do MV continua só com as bases do INSS, IRRF e ISS.
+- 2.5: voltar à função 2.4 com fornecedor usando base DEDUZIDA faz a função antiga pedir a base à mão.
+- 2.4: "Copiar tudo" inclui o Vlr líquido; rateios antigos só se corrigem editando cada linha; não dá para voltar ao CNPJ único se já houver CNPJ repetido; o CPRB mostrado é a marca do cadastro.
 
 ## Pendências
-- Aguardar o "pode publicar" da 2.4.
-- Medir o espaço do banco de novo em 18/12.
+- Aguardar o "pode publicar" da 2.5.
+- Medir o espaço do banco de novo em 18/12 (em 01/12: 15 MB de 500 MB).
+- Apagar o ramo `tela-v2.4` no GitHub (já está no `main`), se o Nathaniel quiser.
 - Oferecidos e ainda não aceitos: remover o código antigo de celular; apagar `bright-handler`; investigar o `ui_avisos` instável; tirar o Vlr líquido do "Copiar tudo".
+
+## Dicas de teste numa sessão nova
+- Os testes procuram o Deno em `/tmp/claude-0/-home-claude/8b4a09cc-cfa1-5340-a0d1-ec5bb81d9963/scratchpad/denoenv/node_modules/.bin/deno` (`testes/servidor_deno.mjs`). Instale com `npm install deno` nessa pasta.
+- Alguns testes importam de `/home/claude/supabase/`. Crie um atalho: `mkdir -p /home/claude && ln -sfn <pasta projeto-nf-servicos> /home/claude/supabase`.
+- `ui_importar` falha na etapa 6: falta `/home/claude/importar_ui/montar_planilha.py`, que nunca entrou no repositório.
+- Se `/tmp/pgdata` não existir: `initdb -D /tmp/pgdata -U postgres --auth=trust` (como usuário postgres) antes de ligar o banco.
 
 ## Segurança
 - Este repositório **não guarda senhas nem chaves**. Nunca peça nem grave senha de banco ou a chave `service_role`. Para continuar, basta o endereço da função.

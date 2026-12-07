@@ -45,7 +45,7 @@ teste('sair invalida o token', async () => {
 let forn, imp, srv, ctr, col, ofi;
 teste('cadastros: criar imposto, serviço, centro de custo e fornecedor (CNPJ validado)', async () => {
   const lis = await api('cadastros.listar', { cadastro: 'impostos' }); assert.ok(lis.ok, JSON.stringify(lis));
-  assert.strictEqual(lis.dados.registros.length, 4);
+  assert.strictEqual(lis.dados.registros.length, 7);   // INSS, ISS, IRRF, CSRF + PIS, COFINS, CSLL (v2.5)
   const s = await api('cadastros.criar', { cadastro: 'servicos', dados: { CODIGO: '100', DESCRICAO: 'MANUTENÇÃO PREDIAL' } }); assert.ok(s.ok, JSON.stringify(s)); srv = s.dados.registro;
   erro(await api('cadastros.criar', { cadastro: 'fornecedores', servicos: [srv.ID], dados: { CNPJ: '11.111.111/1111-11', RAZAO_SOCIAL: 'X' } }), 'CNPJ');
   const f = await api('cadastros.criar', { cadastro: 'fornecedores', servicos: [srv.ID], dados: { CNPJ: '11222333000181', RAZAO_SOCIAL: 'EMPRESA TESTE LTDA' } });

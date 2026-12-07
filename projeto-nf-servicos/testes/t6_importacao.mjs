@@ -53,7 +53,7 @@ function planilhaBoa(A) {
   return {
     'Leia-me': [['qualquer coisa']],
     'Impostos': aba(A, 'impostos', [
-      { 'Sigla': 'PIS', 'Nome': 'Programa de Integração Social', 'Alíquota padrão (%)': '0,65', 'Base padrão': 'Bruto', 'Retido na nota?': 'Sim' },
+      { 'Sigla': 'IMPX', 'Nome': 'Imposto de teste da importação', 'Alíquota padrão (%)': '0,65', 'Base padrão': 'Bruto', 'Retido na nota?': 'Sim' },
       { 'Sigla': 'inss', 'Nome': 'INSS repetido', 'Base padrão': 'Bruto', 'Retido na nota?': 'Sim' }]),
     'Fornecedores': aba(A, 'fornecedores', [
       { 'CNPJ': fmt(F1), 'Razão social': 'Alfa Serviços Ltda', 'Código no MV': 1234, 'Contribuinte da CPRB?': 'Não' },
@@ -141,7 +141,7 @@ const cc = (await lerTab(A,'CENTROS_CUSTO')); const por = c => cc.find(x => x.CO
 assert.strictEqual(por('2000').CENTRO_PAI_ID, ''); assert.strictEqual(por('2010').CENTRO_PAI_ID, por('2000').ID); assert.strictEqual(por('2011').CENTRO_PAI_ID, por('2010').ID);
 ok('centros: pai gravado antes do filho, mesmo com o filho vindo primeiro no arquivo');
 const forn = (await lerTab(A,'FORNECEDORES')); assert.strictEqual(forn[0].CNPJ, fmt(F1)); assert.strictEqual(forn[1].CNPJ, fmt(F2)); assert.strictEqual(forn[1].SIMPLES, 'SIM'); assert.strictEqual(forn[0].SIMPLES, 'NAO'); assert.strictEqual(forn[0].COD_MV, 1234);
-const pis = (await lerTab(A,'IMPOSTOS')).find(i => i.SIGLA === 'PIS'); assert.strictEqual(pis.ALIQUOTA_PADRAO, 0.0065); assert.strictEqual(pis.TIPO_CALCULO, 'PERCENTUAL');
+const pis = (await lerTab(A,'IMPOSTOS')).find(i => i.SIGLA === 'IMPX'); assert.strictEqual(pis.ALIQUOTA_PADRAO, 0.0065); assert.strictEqual(pis.TIPO_CALCULO, 'PERCENTUAL');
 const trib = (await lerTab(A,'FORNECEDOR_IMPOSTOS')); const csrf = trib.find(t => t.ALIQUOTA === 0.0465); assert.ok(csrf); assert.strictEqual(trib.find(t => t.ALIQUOTA === 0.11 && t.FORNECEDOR_ID === forn[0].ID).TIPO_BASE, 'BRUTO');
 assert.strictEqual(trib.find(t => t.FORNECEDOR_ID === forn[1].ID && t.TIPO_BASE === 'MANUAL').ALIQUOTA, 0.11);
 ok('porcentagens em % viraram fração (0,65 → 0,0065; 4,65% → 0,0465); CNPJ numérico e datas serial lidos');
