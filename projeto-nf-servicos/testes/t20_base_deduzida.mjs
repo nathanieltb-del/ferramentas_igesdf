@@ -99,16 +99,16 @@ ok('a tela de tributação recebe a sigla do imposto descontado (para mostrar "V
 const mv = await bom('notas.mv', { ID: nota.ID });
 const rot = mv.campos.map(c => c.rotulo);
 const k = rot.indexOf('Base do ISS (R$)');
-assert.deepStrictEqual(rot.slice(k, k + 4), ['Base do ISS (R$)', 'Base do PIS (R$)', 'Base do COFINS (R$)', 'Base do CSLL (R$)'], rot.join(' | '));
+assert.deepStrictEqual(rot.slice(k, k + 4), ['Base do ISS (R$)', 'Base do PIS (R$)', 'Base da COFINS (R$)', 'Base da CSLL (R$)'], rot.join(' | '));
 const val = r => mv.campos.find(c => c.rotulo === r).valor;
-assert.deepStrictEqual([val('Base do PIS (R$)'), val('Base do COFINS (R$)'), val('Base do CSLL (R$)')], ['9.500,00', '9.500,00', '10.000,00']);
+assert.deepStrictEqual([val('Base do PIS (R$)'), val('Base da COFINS (R$)'), val('Base da CSLL (R$)')], ['9.500,00', '9.500,00', '10.000,00']);
 assert.ok(!mv.campos.find(c => c.rotulo === 'Base do PIS (R$)').soInformacao, 'a base do PIS entra no "Copiar tudo"');
 const f3 = await forn('11444777000161', 'GAMA');
 await bom('cadastros.criar', { cadastro: 'fornecedor_impostos', pai: f3.ID, dados: { IMPOSTO_ID: id('CSRF'), ALIQUOTA: '0,0465', TIPO_BASE: 'BRUTO' } });
 const nota3 = (await bom('notas.criar', { dados: { ...dados('9', '1000,00'), FORNECEDOR_ID: f3.ID } })).registro;
 const rot3 = (await bom('notas.mv', { ID: nota3.ID })).campos.map(c => c.rotulo);
 assert.ok(!rot3.some(r => /PIS|COFINS|CSLL|CSRF/.test(r)), rot3.join(' | '));
-ok('tela do MV: bases do PIS (9.500,00), COFINS (9.500,00) e CSLL (10.000,00) depois da base do ISS; nota só com CSRF fica como antes');
+ok('tela do MV: bases do PIS (9.500,00), da COFINS (9.500,00) e da CSLL (10.000,00) depois da base do ISS; nota só com CSRF fica como antes');
 
 console.log(`\n${n} verificações ok`);
 await sql.end();

@@ -40,7 +40,7 @@ Agora a base de um imposto pode ser o **valor bruto menos o valor de outro impos
 - O **CSRF continua** para quem já usa. Nada muda nos fornecedores atuais.
 - Para um fornecedor passar a usar PIS, COFINS e CSLL: na tributação dele, **inative o CSRF** e **adicione os três** com as alíquotas certas. Faça isso fornecedor por fornecedor.
 - **Relatórios e lista de notas:** INSS, IRRF, ISS e CSRF continuam sempre. PIS, COFINS e CSLL ganham coluna **só quando aparecem nas notas do período**. O Excel e o PDF seguem a mesma regra.
-- A tela **"Dados para lançar no MV"** ganhou as linhas **Base do PIS**, **Base do COFINS** e **Base do CSLL**, logo depois da base do ISS. Elas só aparecem quando a nota tem esses impostos e entram no **"Copiar tudo"**. Nas outras notas, a tela fica como antes. O CSRF continua fora.
+- A tela **"Dados para lançar no MV"** ganhou as linhas **Base do PIS**, **Base da COFINS** e **Base da CSLL**, logo depois da base do ISS. Elas só aparecem quando a nota tem esses impostos e entram no **"Copiar tudo"**. Nas outras notas, a tela fica como antes. O CSRF continua fora.
 
 ## 3. Diário: período ao abrir
 

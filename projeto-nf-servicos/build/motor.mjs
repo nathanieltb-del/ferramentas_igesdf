@@ -2063,7 +2063,7 @@ function acaoNotasMv_(ctx, d) {
     if (EXTRAS_MV.indexOf(sg) >= 0) extra[sg] = (extra[sg] || 0) + (vazio_(o.BASE_CALCULO) ? 0 : Number(o.BASE_CALCULO) || 0);
   });
   const basesExtras = EXTRAS_MV.filter(function (sg) { return extra[sg] !== undefined; }).map(function (sg) {
-    return { rotulo: 'Base do ' + sg + ' (R$)', valor: numeroBr_(dinheiro_(extra[sg])) };
+    return { rotulo: (sg === 'PIS' ? 'Base do ' : 'Base da ') + sg + ' (R$)', valor: numeroBr_(dinheiro_(extra[sg])) };
   });
   const forn = obter_('FORNECEDORES', nota.FORNECEDOR_ID) || {};
   const serv = obter_('SERVICOS', nota.SERVICO_ID) || null;
