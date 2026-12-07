@@ -661,8 +661,8 @@ function toque(mensagem, ms) {
    para frases que qualquer pessoa entende.
    --------------------------------------------------------------------- */
 const MODO_LOCAL = false;
-const VERSAO_NUMERO = '2.4';          // vem de fonte/versao.json (um lugar só)
-const VERSAO_DATA = '01/12/2026';
+const VERSAO_NUMERO = '2.5';          // vem de fonte/versao.json (um lugar só)
+const VERSAO_DATA = '07/12/2026';
 const VERSAO_TELA = 'Versão ' + VERSAO_NUMERO;
 
 class ErroApi extends Error {
@@ -2774,6 +2774,7 @@ function telaCadastro(chave) {
    ===================================================================== */
 function textoBase(i) {
   if (i.TIPO_BASE === 'CALCULADA') return textoPct(i.PERCENTUAL_BASE) + '% do valor bruto';
+  if (i.TIPO_BASE === 'DEDUZIDA') return 'Valor bruto menos o ' + (i.DEDUZIDO_SIGLA || 'outro imposto');
   if (i.TIPO_BASE === 'MANUAL') return i.VALOR_BASE_FIXA === '' ? 'Informada em cada nota' : 'Valor fixo de ' + Number(i.VALOR_BASE_FIXA).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   return 'Valor bruto da nota';
 }
@@ -3062,6 +3063,7 @@ function comboBusca(o) {
 function telaNotas() {
   let dados = null;
   const filtro = { texto: '', situacao: 'TODAS', competencia: '', fornecedor: '', inativas: false };
+  let siglasLista = SIGLAS_FIXAS;
   const pag = paginador(() => desenharLinhas(), 25);
   const caixa = h('div', { class: 'painel' }, h('div', { class: 'vazio', texto: 'Carregando…' }));
   const bloco = h('div', {}, cabecalho('Notas fiscais', 'Registre as notas, confira as retenções e prepare o lançamento no MV.',
@@ -3106,7 +3108,7 @@ function telaNotas() {
         h('td', { 'data-rotulo': 'Fornecedor', class: 'forn', title: forn, texto: forn }),
         h('td', { 'data-rotulo': 'Competência', class: 'data', texto: competenciaBr(n.COMPETENCIA) }),
         h('td', { 'data-rotulo': 'Valor bruto', class: 'num', texto: moedaBr(n.VALOR_BRUTO) }),
-        ...['INSS', 'IRRF', 'ISS', 'CSRF'].map(sg => h('td', { 'data-rotulo': sg, class: 'num imp', texto: imp(sg) })),
+        ...siglasLista.map(sg => h('td', { 'data-rotulo': sg, class: 'num imp', texto: imp(sg) })),
         h('td', { 'data-rotulo': 'Retenções', class: 'num ret-total', title: detalhe, texto: moedaBr(n.TOTAL_RETENCOES) }),
         h('td', { 'data-rotulo': 'Valor líquido', class: 'num liq', texto: moedaBr(n.VALOR_LIQUIDO) }),
         h('td', { 'data-rotulo': 'Situação' }, seloNota(n)),
@@ -3130,6 +3132,7 @@ function telaNotas() {
   async function carregar() {
     try {
       dados = await chamar('notas.listar', {});
+      siglasLista = siglasDasNotas(dados.registros);
       const comps = [...new Set(dados.registros.map(n => n.COMPETENCIA).filter(Boolean))].sort().reverse();
       const forns = [...new Set(dados.registros.map(n => n.FORNECEDOR_ID))].map(id => [id, razaoDe(rotuloDe(dados.referencias, 'FORNECEDOR_ID', id))]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
       const busca = h('input', { type: 'search', placeholder: 'Pesquisar número, fornecedor, contrato ou processo SEI…', autocomplete: 'off', 'aria-label': 'Pesquisar notas', value: filtro.texto });
@@ -3139,7 +3142,7 @@ function telaNotas() {
       const inativas = h('input', { type: 'checkbox', id: 'ver-inativas', checked: filtro.inativas ? true : null });
       inativas.addEventListener('change', () => { filtro.inativas = inativas.checked; pag.inicio(); desenharLinhas(); });
       tabela = h('div', { class: 'tabela-caixa' }, h('table', { class: 'tabela-notas' },
-        h('thead', {}, h('tr', {}, [['Nº da NF', ''], ['Processo SEI', ''], ['Fornecedor', ''], ['Competência', ''], ['Valor bruto', 'num'], ['INSS', 'num imp'], ['IRRF', 'num imp'], ['ISS', 'num imp'], ['CSRF', 'num imp'], ['Retenções', 'num'], ['Valor líquido', 'num liq'], ['Situação', '']].map(([t, c]) => h('th', { scope: 'col', class: c, texto: t })), h('th', { scope: 'col' }, h('span', { class: 'so-leitor', texto: 'Ações' })))), corpo));
+        h('thead', {}, h('tr', {}, [['Nº da NF', ''], ['Processo SEI', ''], ['Fornecedor', ''], ['Competência', ''], ['Valor bruto', 'num'], ...siglasLista.map(sg => [sg, 'num imp']), ['Retenções', 'num'], ['Valor líquido', 'num liq'], ['Situação', '']].map(([t, c]) => h('th', { scope: 'col', class: c, texto: t })), h('th', { scope: 'col' }, h('span', { class: 'so-leitor', texto: 'Ações' })))), corpo));
       caixa.replaceChildren(
         h('div', { class: 'filtros filtros-notas' },
           h('div', { class: 'busca' }, busca),
@@ -3259,7 +3262,8 @@ function telaNotaDetalhe(id) {
         linha('Centro de custo', rotuloDe(r, 'CENTRO_CUSTO_ID', n.CENTRO_CUSTO_ID))]),
       secao('Datas', [
         linha('Competência do serviço', competenciaBr(n.COMPETENCIA)), linha('Data de emissão', dataBr(n.DATA_EMISSAO)),
-        linha('Data do atesto', dataBr(n.DATA_ATESTO)), linha('Vencimento', dataBr(n.VENCIMENTO))]),
+        linha('Data do atesto', dataBr(n.DATA_ATESTO)), linha('Vencimento', dataBr(n.VENCIMENTO)),
+        n.CHEGOU_EM_ATRASO === 'SIM' ? linha('Chegou em atraso', 'Sim, em ' + dataBr(n.DATA_CHEGADA)) : null]),
       secao('Valores e retenções', [
         linha('Valor bruto', moedaBr(n.VALOR_BRUTO), { classe: 'valor' }),
         deducoes > 0 ? linha('Deduções do INSS', moedaBr(deducoes), { classe: 'valor', apoio: 'reduzem só a base do INSS' }) : null,
@@ -3456,7 +3460,7 @@ function telaNotaForm(id) {
         h('thead', {}, h('tr', {}, ['Imposto', 'Base de cálculo', 'Alíquota', 'Valor do imposto'].map((t, i) => h('th', { scope: 'col', class: i === 0 ? '' : 'num', texto: t })))),
         h('tbody', {}, r.itens.map(i => h('tr', {},
           h('td', { class: 'principal', texto: i.SIGLA }),
-          h('td', { class: 'num', 'data-rotulo': 'Base de cálculo', texto: i.BASE_CALCULO === null ? '—' : moedaBr(i.BASE_CALCULO) }),
+          h('td', { class: 'num', 'data-rotulo': 'Base de cálculo' }, i.BASE_CALCULO === null ? '—' : moedaBr(i.BASE_CALCULO), i.EXPLICACAO ? h('div', { class: 'email', texto: i.EXPLICACAO }) : null),
           h('td', { class: 'num', 'data-rotulo': 'Alíquota', texto: textoPct(i.ALIQUOTA) + '%' }),
           h('td', { class: 'num forte', 'data-rotulo': 'Valor do imposto' }, i.BASE_CALCULO === null ? '—' : moedaBr(i.VALOR_IMPOSTO), i.AVISO ? h('div', { class: 'aviso-linha', texto: i.AVISO }) : null)))))));
       partes.push(resumoDaConta(r));
@@ -3484,6 +3488,13 @@ function telaNotaForm(id) {
     const servico = comboBusca({ id: 'n-SERVICO_ID', opcoes: servOpcoes, valor: v('SERVICO_ID'), placeholder: 'Digite o código ou a descrição do serviço…', aoEscolher: () => refrescarOficinas() });
     const sei = texto('PROCESSO_SEI', { inputmode: 'numeric', maxlength: '22', placeholder: '04016-00130700/2026-57' });
     sei.addEventListener('input', () => { const p = mascaraSei(sei.value); if (p !== sei.value) sei.value = p; atualizarHistorico(); });
+    // Nota em atraso: a marca abre o campo "Data em que chegou" (obrigatório quando marcada).
+    const marcaAtraso = h('input', { type: 'checkbox', id: 'n-CHEGOU_EM_ATRASO', checked: v('CHEGOU_EM_ATRASO') === 'SIM' ? true : null });
+    campos.CHEGOU_EM_ATRASO = marcaAtraso;
+    const campoAtraso = h('div', { class: 'campo inteiro' }, h('label', { class: 'marcar', for: 'n-CHEGOU_EM_ATRASO' }, marcaAtraso, 'Nota chegou em atraso'));
+    const caixaChegada = campo('DATA_CHEGADA', 'Data em que chegou', h('input', { type: 'date', value: v('DATA_CHEGADA'), max: hojeIso() }), { obrig: true, ajuda: 'Dia em que a nota chegou. Não pode ser depois de hoje nem antes da data de emissão.' });
+    caixaChegada.hidden = !marcaAtraso.checked;
+    marcaAtraso.addEventListener('change', () => { caixaChegada.hidden = !marcaAtraso.checked; if (marcaAtraso.checked) campos.DATA_CHEGADA.focus(); });
     const grade = h('div', { class: 'grade-campos' },
       campo('PROCESSO_SEI', 'Processo SEI', sei, { obrig: true, ajuda: 'Formato: 00000-00000000/0000-00' }),
       campo('NUMERO_NF', 'Número da NF', texto('NUMERO_NF'), { obrig: true }),
@@ -3505,7 +3516,8 @@ function telaNotaForm(id) {
       campo('VENCIMENTO', 'Vencimento', h('input', { type: 'date', value: v('VENCIMENTO') }), { ajuda: 'Preenchido com o atesto mais 30 dias. Você pode alterar.' }),
       campo('SITUACAO', 'Situação', h('select', {}, h('option', { value: 'PENDENTE', selected: v('SITUACAO') !== 'LANCADA', texto: 'Pendente' }), h('option', { value: 'LANCADA', selected: v('SITUACAO') === 'LANCADA', texto: 'Lançada' })), { ajuda: 'Lançada = já lançada no MV.' }),
       campo('HISTORICO_MV', 'Histórico para o MV (gerado automaticamente)', h('textarea', { rows: '2', readonly: true }, v('HISTORICO_MV')), { inteiro: true, ajuda: 'Montado com o processo, o contrato, a competência e o atesto.' }),
-      campo('OBSERVACOES', 'Observações', h('textarea', { rows: '3' }, v('OBSERVACOES')), { inteiro: true }));
+      campo('OBSERVACOES', 'Observações', h('textarea', { rows: '3' }, v('OBSERVACOES')), { inteiro: true }),
+      campoAtraso, caixaChegada);
     ['VALOR_BRUTO', 'DEDUCOES_INSS'].forEach(n => campos[n].addEventListener('input', agendar));
     campos.DATA_EMISSAO.addEventListener('change', agendar);
     campos.CONTRATO.addEventListener('input', atualizarHistorico);
@@ -3520,6 +3532,8 @@ function telaNotaForm(id) {
       const envio = {};
       ['PROCESSO_SEI', 'NUMERO_NF', 'FORNECEDOR_ID', 'SERVICO_ID', 'CONTRATO', 'OFICINA_ID', 'CENTRO_CUSTO_ID', 'COMPETENCIA', 'DATA_EMISSAO', 'DATA_ATESTO', 'VENCIMENTO', 'VALOR_BRUTO', 'DEDUCOES_INSS', 'SITUACAO', 'OBSERVACOES']
         .forEach(n => { envio[n] = campos[n].value.trim(); });
+      envio.CHEGOU_EM_ATRASO = campos.CHEGOU_EM_ATRASO.checked ? 'SIM' : 'NAO';
+      envio.DATA_CHEGADA = campos.CHEGOU_EM_ATRASO.checked ? campos.DATA_CHEGADA.value.trim() : '';
       if (!envio.FORNECEDOR_ID && campos.FORNECEDOR_ID.entrada.value.trim()) { erroForm.append(caixaAviso('Escolha o fornecedor na lista que aparece ao digitar.')); campos.FORNECEDOR_ID.entrada.focus(); return; }
       if (!envio.SERVICO_ID && campos.SERVICO_ID.entrada.value.trim()) { erroForm.append(caixaAviso('Escolha o serviço na lista que aparece ao digitar.')); campos.SERVICO_ID.entrada.focus(); return; }
       if (!envio.CENTRO_CUSTO_ID && campos.CENTRO_CUSTO_ID.entrada.value.trim()) { erroForm.append(caixaAviso('Escolha o centro de custo na lista que aparece ao digitar.')); campos.CENTRO_CUSTO_ID.entrada.focus(); return; }
@@ -3528,6 +3542,7 @@ function telaNotaForm(id) {
       if (novo || envio.SERVICO_ID !== v('SERVICO_ID') || envio.OFICINA_ID !== v('OFICINA_ID')) rotulosObrig.OFICINA_ID = 'Oficina';
       const faltam = Object.keys(rotulosObrig).filter(n => !envio[n]).map(n => rotulosObrig[n]);
       if (faltam.length) { erroForm.append(caixaAviso('Preencha: ' + faltam.join(', ') + '.')); return; }
+      if (envio.CHEGOU_EM_ATRASO === 'SIM' && !envio.DATA_CHEGADA) { erroForm.append(caixaAviso('Nota em atraso: informe a data em que a nota chegou.')); campos.DATA_CHEGADA.focus(); return; }
       if (soDigitos(envio.PROCESSO_SEI).length !== 19) { erroForm.append(caixaAviso('O processo SEI está incompleto. Use o formato 00000-00000000/0000-00.')); campos.PROCESSO_SEI.focus(); return; }
       const basesEnvio = {}; Object.keys(bases).forEach(k => { if (k !== 'CSRF' && !(k === 'ISS' && ehSimples()) && String(bases[k]).trim() !== '') basesEnvio[k] = bases[k]; });
       const extra = ehSimples() ? { aliquotaIss: aliqIss } : {};
@@ -3573,7 +3588,8 @@ function telaNotaForm(id) {
 function telaDiario() {
   let dados = null, cargas = null, montada = false, seq = 0;
   const presentes = new Set();
-  const filtro = { de: hojeIso(), ate: hojeIso(), colaborador: '', situacao: 'TODAS', texto: '', inativos: false };
+  // Ao abrir, o período vai do dia 1º do mês até hoje.
+  const filtro = { de: hojeIso().slice(0, 8) + '01', ate: hojeIso(), colaborador: '', situacao: 'TODAS', texto: '', inativos: false };
   const pag = paginador(() => desenharLinhas(), 25);
   let visiveisAtuais = [];
   const botaoExcel = h('button', { type: 'button', class: 'botao', texto: 'Baixar Excel', disabled: true, onclick: () => baixar('xlsx') });
@@ -4819,11 +4835,22 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
    ===================================================================== */
 const RELATORIOS = [
   { chave: 'mv', nome: 'Pendentes e lançadas no MV', texto: 'Cada nota com a situação no MV. Mostra o que ainda falta lançar.' },
-  { chave: 'retencoes', nome: 'Retenções por imposto', texto: 'Total de INSS, IRRF, ISS e CSRF de cada competência.' },
+  { chave: 'retencoes', nome: 'Retenções por imposto', texto: 'Total de cada imposto (INSS, IRRF, ISS, CSRF e, se houver, PIS, COFINS, CSLL) de cada competência.' },
   { chave: 'fornecedor', nome: 'Notas por fornecedor', texto: 'Valor bruto, retenções e valor líquido de cada fornecedor.' },
+  { chave: 'atraso', nome: 'Notas em atraso', texto: 'Só as notas marcadas como "chegou em atraso": as mesmas colunas do relatório detalhado e a data em que cada nota chegou.' },
   { chave: 'detalhado', nome: 'Relatório detalhado', texto: 'Uma linha por nota: datas, valor da nota, valor de cada tributo, total retido, valor líquido e as observações da nota.' }
 ];
-const PERIODOS_RELATORIO = [['COMPETENCIA', 'Competência', 'COMPETENCIA'], ['EMISSAO', 'Data de emissão', 'DATA_EMISSAO'], ['ATESTO', 'Data do atesto', 'DATA_ATESTO'], ['VENCIMENTO', 'Data de vencimento', 'VENCIMENTO']];
+const PERIODOS_RELATORIO = [['COMPETENCIA', 'Competência', 'COMPETENCIA'], ['EMISSAO', 'Data de emissão', 'DATA_EMISSAO'], ['ATESTO', 'Data do atesto', 'DATA_ATESTO'], ['VENCIMENTO', 'Data de vencimento', 'VENCIMENTO'], ['CHEGADA', 'Data em que chegou', 'DATA_CHEGADA']];
+// "Data em que chegou" só existe no relatório "Notas em atraso".
+const periodosDoRelatorio = chave => PERIODOS_RELATORIO.filter(p => (chave !== 'detalhado' || p[0] !== 'COMPETENCIA') && (chave === 'atraso' || p[0] !== 'CHEGADA'));
+// Impostos que viram coluna: os quatro de sempre e, depois, qualquer outro que apareça nas notas (PIS, COFINS, CSLL...).
+const SIGLAS_FIXAS = ['INSS', 'IRRF', 'ISS', 'CSRF'], ORDEM_SIGLAS = ['INSS', 'IRRF', 'ISS', 'CSRF', 'PIS', 'COFINS', 'CSLL'];
+function siglasDasNotas(notas) {
+  const extras = new Set();
+  (notas || []).forEach(n => (n.impostos || []).forEach(i => { if (i.SIGLA && !SIGLAS_FIXAS.includes(i.SIGLA)) extras.add(i.SIGLA); }));
+  const pos = s => { const k = ORDEM_SIGLAS.indexOf(s); return k < 0 ? 99 : k; };
+  return SIGLAS_FIXAS.concat([...extras].sort((a, b) => pos(a) - pos(b) || a.localeCompare(b)));
+}
 const centavosRel = n => Math.round(Number(n || 0) * 100);
 const somarRel = (lista, f) => lista.reduce((s, n) => s + centavosRel(f(n)), 0) / 100;
 
@@ -4832,6 +4859,7 @@ function filtrarNotasRelatorio(notas, f) {
   const campo = (PERIODOS_RELATORIO.find(p => p[0] === f.periodoPor) || PERIODOS_RELATORIO[0])[2];
   return notas.filter(n => {
     if (n.STATUS !== 'ATIVO') return false;
+    if (f.soAtraso && n.CHEGOU_EM_ATRASO !== 'SIM') return false;
     if (f.fornecedor && n.FORNECEDOR_ID !== f.fornecedor) return false;
     if (f.situacao && f.situacao !== 'TODAS' && n.SITUACAO !== f.situacao) return false;
     if (f.de || f.ate) {
@@ -4864,18 +4892,22 @@ function montarRelatorio(chave, notas, ref, opcoes) {
       resumo: [['Pendentes', nome(pend.length) + ' • valor bruto ' + moedaBr(somarRel(pend, bruto))], ['Lançadas', nome(lanc.length) + ' • valor bruto ' + moedaBr(somarRel(lanc, bruto))]]
     };
   }
-  if (chave === 'detalhado') {
-    const siglas = ['INSS', 'IRRF', 'ISS', 'CSRF'];
+  if (chave === 'detalhado' || chave === 'atraso') {
+    // "Notas em atraso" = o detalhado só com as notas marcadas, mais a data em que cada uma chegou (ordem: data de chegada).
+    const comChegada = chave === 'atraso';
+    const siglas = siglasDasNotas(notas);
     const base = (n, sigla) => { const i = (n.impostos || []).find(x => x.SIGLA === sigla); return i && i.BASE_CALCULO !== '' && i.BASE_CALCULO !== null && i.BASE_CALCULO !== undefined ? Number(i.BASE_CALCULO) : 0; };
     const comBases = !!(opcoes && opcoes.bases);
-    const l = [...notas].sort((a, b) => comparar(a.COMPETENCIA || '', b.COMPETENCIA || '') || comparar(razaoDe(forn(a)), razaoDe(forn(b))) || comparar(a.NUMERO_NF, b.NUMERO_NF));
+    const l = [...notas].sort((a, b) => (comChegada ? comparar(a.DATA_CHEGADA || '', b.DATA_CHEGADA || '') : 0) || comparar(a.COMPETENCIA || '', b.COMPETENCIA || '') || comparar(razaoDe(forn(a)), razaoDe(forn(b))) || comparar(a.NUMERO_NF, b.NUMERO_NF));
     const moeda = t => ({ t, tipo: 'moeda' });
+    const chegada = comChegada ? [{ t: 'Chegou em', fixa: true }] : [];
     return {
-      colunas: [{ t: 'Nº da NF', fixa: true }, { t: 'Processo SEI', fixa: true }, { t: 'Fornecedor', min: 80, medio: true, linhasMax: 3 }, { t: 'Competência', fixa: true }, { t: 'Emissão', fixa: true }, { t: 'Atesto', fixa: true }, { t: 'Vencimento', fixa: true }, { t: 'Situação no MV', fixa: true },
+      colunas: [{ t: 'Nº da NF', fixa: true }, { t: 'Processo SEI', fixa: true }, { t: 'Fornecedor', min: 80, medio: true, linhasMax: 3 }, { t: 'Competência', fixa: true }, { t: 'Emissão', fixa: true }, { t: 'Atesto', fixa: true }, { t: 'Vencimento', fixa: true }, ...chegada, { t: 'Situação no MV', fixa: true },
         moeda('Valor da NF'), ...(comBases ? siglas.map(s => moeda('Base ' + s)) : []), ...siglas.map(s => moeda(s)), moeda('Total retido'), moeda('Valor líquido'), { t: 'Observações', min: 130, longo: true, linhasMax: 12 }],
       linhas: l.map(n => [n.NUMERO_NF, n.PROCESSO_SEI || '', razaoDe(forn(n)), competenciaBr(n.COMPETENCIA), n.DATA_EMISSAO ? dataBr(n.DATA_EMISSAO) : '', n.DATA_ATESTO ? dataBr(n.DATA_ATESTO) : '', n.VENCIMENTO ? dataBr(n.VENCIMENTO) : '',
+        ...(comChegada ? [n.DATA_CHEGADA ? dataBr(n.DATA_CHEGADA) : ''] : []),
         n.SITUACAO === 'LANCADA' ? 'Lançada' : 'Pendente', Number(n.VALOR_BRUTO), ...(comBases ? siglas.map(s => base(n, s)) : []), ...siglas.map(s => imposto(n, s)), Number(n.TOTAL_RETENCOES), Number(n.VALOR_LIQUIDO), String(n.OBSERVACOES || '').replace(/\s+/g, ' ').trim()]),
-      total: ['Total: ' + nome(l.length), null, null, null, null, null, null, null, somarRel(l, bruto), ...(comBases ? siglas.map(s => somarRel(l, x => base(x, s))) : []), ...siglas.map(s => somarRel(l, x => imposto(x, s))), somarRel(l, ret), somarRel(l, liq), null],
+      total: ['Total: ' + nome(l.length), null, null, null, null, null, null, ...(comChegada ? [null] : []), null, somarRel(l, bruto), ...(comBases ? siglas.map(s => somarRel(l, x => base(x, s))) : []), ...siglas.map(s => somarRel(l, x => imposto(x, s))), somarRel(l, ret), somarRel(l, liq), null],
       resumo: [['Notas', String(l.length)], ['Valor das notas', moedaBr(somarRel(l, bruto))], ['Total retido', moedaBr(somarRel(l, ret))], ['Valor líquido', moedaBr(somarRel(l, liq))]]
     };
   }
@@ -4883,7 +4915,7 @@ function montarRelatorio(chave, notas, ref, opcoes) {
     const grupos = new Map();
     notas.forEach(n => { const k = n.COMPETENCIA || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(n); });
     const chaves = [...grupos.keys()].sort();
-    const siglas = ['INSS', 'IRRF', 'ISS', 'CSRF'];
+    const siglas = siglasDasNotas(notas);
     return {
       colunas: [{ t: 'Competência' }, { t: 'Notas', tipo: 'int' }, { t: 'Valor bruto', tipo: 'moeda' }, ...siglas.map(s => ({ t: s, tipo: 'moeda' })), { t: 'Total retido', tipo: 'moeda' }, { t: 'Valor líquido', tipo: 'moeda' }],
       linhas: chaves.map(k => { const l = grupos.get(k); return [competenciaBr(k), l.length, somarRel(l, bruto), ...siglas.map(s => somarRel(l, n => imposto(n, s))), somarRel(l, ret), somarRel(l, liq)]; }),
@@ -5214,7 +5246,7 @@ function telaRelatorios() {
   const painelFiltros = h('div', { class: 'painel' }), painelResultado = h('div', { class: 'painel' }, h('div', { class: 'vazio', texto: 'Carregando…' }));
   const bloco = h('div', {}, cabecalho('Relatórios', 'Escolha o relatório, ajuste os filtros e baixe em Excel ou em PDF.', h('div', { class: 'acoes-cab' }, botaoPdf, botaoExcel)), abas, textoAba, painelFiltros, painelResultado);
 
-  const filtroEfetivo = () => Object.assign({}, filtro, { situacao: atual === 'mv' ? filtro.situacao : 'TODAS' }, atual === 'detalhado' ? {} : { compDe: '', compAte: '' });
+  const filtroEfetivo = () => Object.assign({}, filtro, { situacao: atual === 'mv' ? filtro.situacao : 'TODAS', soAtraso: atual === 'atraso' }, atual === 'detalhado' ? {} : { compDe: '', compAte: '' });
   function descricaoFiltros() {
     const partes = [];
     const rotuloPeriodo = (PERIODOS_RELATORIO.find(p => p[0] === filtro.periodoPor) || PERIODOS_RELATORIO[0])[1];
@@ -5232,7 +5264,10 @@ function telaRelatorios() {
 
   function desenharAbas() {
     abas.replaceChildren(...RELATORIOS.map(r => h('button', { type: 'button', 'aria-pressed': r.chave === atual ? 'true' : 'false', texto: r.nome,
-      onclick: () => { atual = r.chave; if (atual === 'detalhado' && filtro.periodoPor === 'COMPETENCIA') { filtro.periodoPor = 'EMISSAO'; filtro.de = ''; filtro.ate = ''; } pag.inicio(); desenharAbas(); desenharFiltros(); desenharResultado(); } })));
+      onclick: () => { atual = r.chave;
+        if (atual === 'atraso' && filtro.periodoPor !== 'CHEGADA') { filtro.periodoPor = 'CHEGADA'; filtro.de = ''; filtro.ate = ''; }
+        if (!periodosDoRelatorio(atual).some(p => p[0] === filtro.periodoPor)) { filtro.periodoPor = atual === 'detalhado' ? 'EMISSAO' : 'COMPETENCIA'; filtro.de = ''; filtro.ate = ''; }
+        pag.inicio(); desenharAbas(); desenharFiltros(); desenharResultado(); } })));
     textoAba.textContent = RELATORIOS.find(r => r.chave === atual).texto;
   }
 
@@ -5240,7 +5275,7 @@ function telaRelatorios() {
     const mes = filtro.periodoPor === 'COMPETENCIA', tipo = mes ? 'month' : 'date';
     const aoMudar = () => { pag.inicio(); desenharResultado(); };
     const periodo = h('select', { id: 'rel-periodo', onchange: ev => { filtro.periodoPor = ev.target.value; filtro.de = ''; filtro.ate = ''; desenharFiltros(); aoMudar(); } },
-      PERIODOS_RELATORIO.filter(p => atual !== 'detalhado' || p[0] !== 'COMPETENCIA').map(p => h('option', { value: p[0], selected: p[0] === filtro.periodoPor, texto: p[1] })));
+      periodosDoRelatorio(atual).map(p => h('option', { value: p[0], selected: p[0] === filtro.periodoPor, texto: p[1] })));
     const entradaData = (id, chave) => { const e = h('input', { type: tipo, id, value: filtro[chave] }); ['input', 'change'].forEach(ev => e.addEventListener(ev, () => { filtro[chave] = e.value; aoMudar(); })); return e; };
     const entradaComp = (id, chave) => { const e = h('input', { type: 'month', id, value: filtro[chave] }); ['input', 'change'].forEach(ev => e.addEventListener(ev, () => { filtro[chave] = e.value; aoMudar(); })); return e; };
     const marcaBases = h('input', { type: 'checkbox', id: 'rel-bases', checked: filtro.bases ? true : null });
@@ -5258,8 +5293,8 @@ function telaRelatorios() {
       atual === 'detalhado' ? campoRel('Competência de (mês/ano)', 'rel-comp-de', entradaComp('rel-comp-de', 'compDe')) : null,
       atual === 'detalhado' ? campoRel('Competência até (mês/ano)', 'rel-comp-ate', entradaComp('rel-comp-ate', 'compAte')) : null,
       campoRel('Fornecedor', 'rel-fornecedor', forn, 'largo'), sit,
-      atual === 'detalhado' ? h('label', { class: 'marcar', for: 'rel-bases', style: 'margin-bottom:16px' }, marcaBases, 'Mostrar a base de cálculo de cada tributo') : null,
-      h('button', { type: 'button', class: 'botao claro', texto: 'Limpar filtros', onclick: () => { Object.assign(filtro, { periodoPor: atual === 'detalhado' ? 'EMISSAO' : 'COMPETENCIA', de: '', ate: '', fornecedor: '', situacao: 'TODAS', compDe: '', compAte: '' }); pag.inicio(); desenharFiltros(); desenharResultado(); } })));
+      atual === 'detalhado' || atual === 'atraso' ? h('label', { class: 'marcar', for: 'rel-bases', style: 'margin-bottom:16px' }, marcaBases, 'Mostrar a base de cálculo de cada tributo') : null,
+      h('button', { type: 'button', class: 'botao claro', texto: 'Limpar filtros', onclick: () => { Object.assign(filtro, { periodoPor: atual === 'detalhado' ? 'EMISSAO' : (atual === 'atraso' ? 'CHEGADA' : 'COMPETENCIA'), de: '', ate: '', fornecedor: '', situacao: 'TODAS', compDe: '', compAte: '' }); pag.inicio(); desenharFiltros(); desenharResultado(); } })));
   }
 
   function desenharResultado() {

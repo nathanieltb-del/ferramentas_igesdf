@@ -52,6 +52,7 @@ const CFG = {
   PRIORIDADES_MAPA: ['ALTA', 'MEDIA', 'BAIXA'],
   SITUACOES_NF: ['PENDENTE', 'LANCADA'],   // LANCADA = já lançada no MV
   TIPOS_BASE: ['BRUTO', 'MANUAL', 'CALCULADA'],
+  TIPOS_BASE_FORNECEDOR: ['BRUTO', 'MANUAL', 'CALCULADA', 'DEDUZIDA'],   // DEDUZIDA = valor bruto menos o valor de outro imposto da nota
   TIPOS_CALCULO: ['PERCENTUAL'],
 
   // Quantas vezes a senha é "embaralhada" antes de guardar. Mais voltas = mais seguro e mais lento.
@@ -174,13 +175,14 @@ const TABELAS = {
       c_('FORNECEDOR_ID', 'id', { req: true, ref: 'FORNECEDORES' }),
       c_('IMPOSTO_ID', 'id', { req: true, ref: 'IMPOSTOS' }),
       c_('ALIQUOTA', 'pct', { req: true }),
-      c_('TIPO_BASE', 'lista', { lista: CFG.TIPOS_BASE, req: true }),
+      c_('TIPO_BASE', 'lista', { lista: CFG.TIPOS_BASE_FORNECEDOR, req: true }),
       c_('PERCENTUAL_BASE', 'pct'),
       c_('VALOR_BASE_FIXA', 'moeda'),
       c_('VALOR_MINIMO_RETENCAO', 'moeda'),
       c_('REGRA_CALCULO', 'texto', { larg: 240 }),
       c_('VIGENCIA_INICIO', 'data'),
-      c_('VIGENCIA_FIM', 'data')
+      c_('VIGENCIA_FIM', 'data'),
+      c_('IMPOSTO_DEDUZIDO_ID', 'id', { ref: 'IMPOSTOS' })                   // base "DEDUZIDA": o imposto cujo valor sai do valor bruto
     ].concat(AUDITORIA)
   },
 
@@ -372,7 +374,9 @@ const TABELAS = {
       c_('VALOR_LIQUIDO', 'moeda'),
       c_('SITUACAO', 'lista', { lista: CFG.SITUACOES_NF, req: true }),
       c_('HISTORICO_MV', 'texto', { larg: 380 }),
-      c_('OBSERVACOES', 'texto', { larg: 300 })
+      c_('OBSERVACOES', 'texto', { larg: 300 }),
+      c_('CHEGOU_EM_ATRASO', 'sn'),                                           // a nota chegou em atraso (marca feita por quem registra)
+      c_('DATA_CHEGADA', 'data')                                              // dia em que a nota em atraso chegou
     ].concat(AUDITORIA)
   },
 
@@ -385,7 +389,7 @@ const TABELAS = {
       c_('BASE_CALCULO', 'moeda'),
       c_('ALIQUOTA', 'pct'),
       c_('VALOR_IMPOSTO', 'moeda'),
-      c_('ORIGEM_BASE', 'lista', { lista: CFG.TIPOS_BASE })
+      c_('ORIGEM_BASE', 'lista', { lista: CFG.TIPOS_BASE_FORNECEDOR })
     ].concat(AUDITORIA)
   },
 
@@ -1236,7 +1240,10 @@ function semearImpostos_() {
     { NOME: 'Contribuição previdenciária (INSS)', SIGLA: 'INSS' },
     { NOME: 'Imposto sobre Serviços (ISS)', SIGLA: 'ISS' },
     { NOME: 'Imposto de Renda Retido na Fonte (IRRF)', SIGLA: 'IRRF' },
-    { NOME: 'Contribuições sociais retidas (CSRF: PIS, COFINS e CSLL)', SIGLA: 'CSRF' }
+    { NOME: 'Contribuições sociais retidas (CSRF: PIS, COFINS e CSLL)', SIGLA: 'CSRF' },
+    { NOME: 'Contribuição para o PIS/Pasep (PIS)', SIGLA: 'PIS' },
+    { NOME: 'Contribuição para o Financiamento da Seguridade Social (COFINS)', SIGLA: 'COFINS' },
+    { NOME: 'Contribuição Social sobre o Lucro Líquido (CSLL)', SIGLA: 'CSLL' }
   ].map(function (i) { return Object.assign({}, base, i); });
   inserirLote_('IMPOSTOS', lista, 'instalacao', true);
   return lista.length;
@@ -1332,7 +1339,7 @@ function instalar() {
   const linhas = [];
   linhas.push('INSTALAÇÃO CONCLUÍDA (' + CFG.VERSAO + ')');
   linhas.push('Abas criadas agora: ' + criadas.length + ' de ' + Object.keys(TABELAS).length + '.');
-  if (impostos) linhas.push('Impostos cadastrados: INSS, ISS, IRRF e CSRF (alíquotas ficam em cada fornecedor).');
+  if (impostos) linhas.push('Impostos cadastrados: INSS, ISS, IRRF, CSRF, PIS, COFINS e CSLL (alíquotas ficam em cada fornecedor).');
   if (admin.criado) {
     linhas.push('');
     linhas.push('PRIMEIRO ACESSO (anote agora; esta senha não aparece de novo):');
@@ -2142,7 +2149,8 @@ const CADASTROS = {
       { n: 'IMPOSTO_ID', rotulo: 'Imposto' },
       { n: 'ALIQUOTA', rotulo: 'Alíquota (%)', ajuda: 'Exemplo: 4,65' },
       { n: 'TIPO_BASE', rotulo: 'Base de cálculo', padrao: 'BRUTO',
-        rotulos: { BRUTO: 'Valor bruto da nota', MANUAL: 'Valor informado à mão', CALCULADA: 'Percentual do valor bruto' } },
+        rotulos: { BRUTO: 'Valor bruto da nota', MANUAL: 'Valor informado à mão', CALCULADA: 'Percentual do valor bruto', DEDUZIDA: 'Valor bruto menos outro imposto' } },
+      { n: 'IMPOSTO_DEDUZIDO_ID', rotulo: 'Imposto que sai da base', ajuda: 'O valor deste imposto, calculado na mesma nota, é descontado do valor bruto. Exemplo: base do PIS = valor bruto menos o ISS. O imposto escolhido precisa estar na tributação deste fornecedor.', mostrarSe: { campo: 'TIPO_BASE', valores: ['DEDUZIDA'] } },
       { n: 'PERCENTUAL_BASE', rotulo: 'Percentual do valor bruto que forma a base (%)', ajuda: 'Exemplo: se a base é metade do valor bruto, informe 50.', mostrarSe: { campo: 'TIPO_BASE', valores: ['CALCULADA'] } },
       { n: 'VALOR_BASE_FIXA', rotulo: 'Valor fixo da base (R$)', ajuda: 'Opcional. Deixe em branco para informar a base em cada nota.', mostrarSe: { campo: 'TIPO_BASE', valores: ['MANUAL'] } },
       { n: 'VALOR_MINIMO_RETENCAO', rotulo: 'Valor mínimo para reter (R$)', ajuda: 'Opcional. Abaixo deste valor o imposto não é retido.' },
@@ -2416,10 +2424,12 @@ function regrasDeTributacao_(cad, dados, atual) {
     dados.VALOR_BASE_FIXA = '';
   } else if (tipo === 'MANUAL') {
     dados.PERCENTUAL_BASE = '';
-  } else if (tipo === 'BRUTO') {
+  } else if (tipo === 'BRUTO' || tipo === 'DEDUZIDA') {
     dados.PERCENTUAL_BASE = '';
     dados.VALOR_BASE_FIXA = '';
   }
+  if (tipo === 'DEDUZIDA') conferirBaseDeduzida_(v, atual);
+  else dados.IMPOSTO_DEDUZIDO_ID = '';
   ['VALOR_BASE_FIXA', 'VALOR_MINIMO_RETENCAO'].forEach(function (n) {
     const x = vazio_(v(n)) ? null : numero_(v(n));
     if (x !== null && x < 0) throw negocio_('O valor não pode ser negativo.');
@@ -2438,6 +2448,33 @@ function regrasDeTributacao_(cad, dados, atual) {
         (o.VIGENCIA_INICIO || '0000-00-00') <= ate && (o.VIGENCIA_FIM || '9999-99-99') >= de;
     });
     if (repetido) throw negocio_('Este fornecedor já tem este imposto ativo no mesmo período. Edite o que existe ou inative-o antes.');
+  }
+}
+
+// Base "valor bruto menos outro imposto": o outro imposto tem de existir, ser outro, estar ativo no
+// mesmo fornecedor e não pode depender deste (sem "círculo": PIS tira ISS e ISS tira PIS).
+function conferirBaseDeduzida_(v, atual) {
+  const meuImposto = String(v('IMPOSTO_ID') || '');
+  const deduzido = String(v('IMPOSTO_DEDUZIDO_ID') || '');
+  if (!deduzido) throw negocio_('Escolha o imposto que sai da base.');
+  const imposto = obter_('IMPOSTOS', deduzido);
+  if (!imposto) throw negocio_('Imposto que sai da base: imposto não encontrado.');
+  if (deduzido === meuImposto) throw negocio_('O imposto que sai da base precisa ser outro imposto.');
+  const meu = obter_('IMPOSTOS', meuImposto);
+  if (meu && meu.SIGLA === NOTAS.IMPOSTO_SOBRE_BRUTO) throw negocio_('A base do ' + NOTAS.IMPOSTO_SOBRE_BRUTO + ' é sempre o valor bruto da nota. Para descontar outro imposto, use PIS, COFINS ou CSLL separados.');
+  const pai = atual ? atual.FORNECEDOR_ID : v('FORNECEDOR_ID');
+  const ativos = ler_('FORNECEDOR_IMPOSTOS').filter(function (o) { return o.FORNECEDOR_ID === pai && o.STATUS === 'ATIVO' && (!atual || o.ID !== atual.ID); });
+  if (!ativos.some(function (o) { return o.IMPOSTO_ID === deduzido; })) {
+    throw negocio_('O ' + imposto.SIGLA + ' não está ativo na tributação deste fornecedor. Cadastre o ' + imposto.SIGLA + ' no fornecedor antes.');
+  }
+  // Segue a corrente de dependências: se chegar de volta a este imposto, é círculo.
+  const visto = {};
+  let atualId = deduzido;
+  while (atualId && !visto[atualId]) {
+    if (atualId === meuImposto) throw negocio_('Não pode: o ' + imposto.SIGLA + ' já depende deste imposto. Um imposto não pode tirar o outro da base ao mesmo tempo.');
+    visto[atualId] = true;
+    const linha = ativos.filter(function (o) { return o.IMPOSTO_ID === atualId && o.TIPO_BASE === 'DEDUZIDA'; })[0];
+    atualId = linha ? linha.IMPOSTO_DEDUZIDO_ID : '';
   }
 }
 
@@ -2614,7 +2651,7 @@ function acaoTributacaoListar_(ctx, d) {
   const impostos = ler_('FORNECEDOR_IMPOSTOS').filter(function (i) { return i.FORNECEDOR_ID === fornecedor.ID; })
     .sort(function (a, b) {
       return String(siglas[a.IMPOSTO_ID]).localeCompare(String(siglas[b.IMPOSTO_ID])) || a.ID.localeCompare(b.ID);
-    }).map(function (i) { return registroPublico_(cadI, i); });
+    }).map(function (i) { return Object.assign(registroPublico_(cadI, i), { DEDUZIDO_SIGLA: siglas[i.IMPOSTO_DEDUZIDO_ID] || '' }); });
   const servicos = servicosAtivosDoFornecedor_(fornecedor.ID);
   return {
     fornecedor: registroPublico_(cadF, fornecedor),
@@ -2677,11 +2714,13 @@ const NOTAS = {
     { n: 'DATA_ATESTO', rotulo: 'Data do atesto' }, { n: 'VENCIMENTO', rotulo: 'Vencimento' },
     { n: 'VALOR_BRUTO', rotulo: 'Valor bruto' }, { n: 'DEDUCOES_INSS', rotulo: 'Deduções do INSS' },
     { n: 'SITUACAO', rotulo: 'Situação' }, { n: 'HISTORICO_MV', rotulo: 'Histórico para o MV' },
-    { n: 'OBSERVACOES', rotulo: 'Observações' }
+    { n: 'OBSERVACOES', rotulo: 'Observações' },
+    { n: 'CHEGOU_EM_ATRASO', rotulo: 'Nota chegou em atraso' }, { n: 'DATA_CHEGADA', rotulo: 'Data em que chegou' }
   ],
   // O que a tela pode enviar. O resto (totais, histórico para o MV, auditoria) o sistema calcula.
   ENTRADA: ['PROCESSO_SEI', 'NUMERO_NF', 'FORNECEDOR_ID', 'SERVICO_ID', 'CONTRATO', 'OFICINA_ID', 'CENTRO_CUSTO_ID',
-    'COMPETENCIA', 'DATA_EMISSAO', 'DATA_ATESTO', 'VENCIMENTO', 'VALOR_BRUTO', 'DEDUCOES_INSS', 'SITUACAO', 'OBSERVACOES']
+    'COMPETENCIA', 'DATA_EMISSAO', 'DATA_ATESTO', 'VENCIMENTO', 'VALOR_BRUTO', 'DEDUCOES_INSS', 'SITUACAO', 'OBSERVACOES',
+    'CHEGOU_EM_ATRASO', 'DATA_CHEGADA']
 };
 const FORMATO_SEI = /^\d{5}-\d{8}\/\d{4}-\d{2}$/;   // ex.: 04016-00130700/2026-57
 
@@ -2752,15 +2791,8 @@ function aliquotaIssInformada_(valor, estrito) {
   return Number((n / 100).toFixed(6));
 }
 
-function calcularImpostos_(e, linhas, estrito) {
-  const itens = [];
-  let total = 0;
-  if (e.simples && !linhas.some(function (l) { return l.SIGLA === NOTAS.IMPOSTO_SIMPLES; })) {
-    // Fornecedor do Simples sem ISS cadastrado: o ISS entra na conta com a alíquota informada na nota.
-    const iss = ler_('IMPOSTOS').filter(function (i) { return i.SIGLA === NOTAS.IMPOSTO_SIMPLES; })[0];
-    if (iss) linhas = linhas.concat([{ IMPOSTO_ID: iss.ID, SIGLA: iss.SIGLA, ALIQUOTA: 0, TIPO_BASE: 'BRUTO', PERCENTUAL_BASE: '', VALOR_BASE_FIXA: '', VALOR_MINIMO_RETENCAO: '' }]);
-  }
-  linhas.forEach(function (l) {
+// Calcula um imposto da nota. "calculado" guarda o valor dos impostos já calculados (para a base DEDUZIDA).
+function calcularUmImposto_(e, l, estrito, calculado, presentes, emCirculo) {
     const doSimples = !!e.simples && l.SIGLA === NOTAS.IMPOSTO_SIMPLES;
     const aliquota = doSimples ? aliquotaIssInformada_(e.aliquotaIss, estrito) : Number(l.ALIQUOTA);
     const item = { IMPOSTO_ID: l.IMPOSTO_ID, SIGLA: l.SIGLA, ALIQUOTA: aliquota === null ? 0 : aliquota, ORIGEM_BASE: l.TIPO_BASE, BASE_CALCULO: null,
@@ -2782,6 +2814,18 @@ function calcularImpostos_(e, linhas, estrito) {
       item.INFORMADA = true;
     } else if (l.TIPO_BASE === 'BRUTO') base = doBruto;
     else if (l.TIPO_BASE === 'CALCULADA') base = dinheiro_(doBruto * Number(l.PERCENTUAL_BASE));
+    else if (l.TIPO_BASE === 'DEDUZIDA') {
+      const siglaDeduzida = siglaDoImposto_(l.IMPOSTO_DEDUZIDO_ID);
+      item.DEDUZIDO_SIGLA = siglaDeduzida;
+      if (!presentes[l.IMPOSTO_DEDUZIDO_ID] || emCirculo || calculado[l.IMPOSTO_DEDUZIDO_ID] === undefined) {
+        base = doBruto;
+        item.ORIGEM_BASE = 'BRUTO';
+        item.AVISO = 'O ' + (siglaDeduzida || 'imposto') + ' não entrou nesta nota. A base usada foi o valor bruto. Confira a tributação do fornecedor.';
+      } else {
+        base = dinheiro_(Math.max(0, doBruto - calculado[l.IMPOSTO_DEDUZIDO_ID]));
+        item.EXPLICACAO = 'Valor bruto menos o ' + siglaDeduzida;
+      }
+    }
     else if (!vazio_(l.VALOR_BASE_FIXA)) base = dinheiro_(l.VALOR_BASE_FIXA);
     if (base === null) {
       if (estrito) throw negocio_('Informe a base de cálculo do ' + l.SIGLA + '.');
@@ -2789,6 +2833,7 @@ function calcularImpostos_(e, linhas, estrito) {
     } else {
       item.BASE_CALCULO = base;
       let imposto = dinheiro_(base * (aliquota === null ? 0 : aliquota));
+      calculado[l.IMPOSTO_ID] = imposto;
       const minimo = vazio_(l.VALOR_MINIMO_RETENCAO) ? 0 : Number(l.VALOR_MINIMO_RETENCAO);
       if (minimo > 0 && imposto < minimo) {
         item.AVISO = 'Abaixo do mínimo de ' + reais_(minimo) + ': não retido.';
@@ -2797,6 +2842,41 @@ function calcularImpostos_(e, linhas, estrito) {
       }
       item.VALOR_IMPOSTO = imposto;
     }
+    if (calculado[l.IMPOSTO_ID] === undefined) calculado[l.IMPOSTO_ID] = 0;
+    return item;
+}
+
+function siglaDoImposto_(id) {
+  const i = id ? obter_('IMPOSTOS', id) : null;
+  return i ? i.SIGLA : '';
+}
+
+function calcularImpostos_(e, linhas, estrito) {
+  const itens = [];
+  let total = 0;
+  if (e.simples && !linhas.some(function (l) { return l.SIGLA === NOTAS.IMPOSTO_SIMPLES; })) {
+    // Fornecedor do Simples sem ISS cadastrado: o ISS entra na conta com a alíquota informada na nota.
+    const iss = ler_('IMPOSTOS').filter(function (i) { return i.SIGLA === NOTAS.IMPOSTO_SIMPLES; })[0];
+    if (iss) linhas = linhas.concat([{ IMPOSTO_ID: iss.ID, SIGLA: iss.SIGLA, ALIQUOTA: 0, TIPO_BASE: 'BRUTO', PERCENTUAL_BASE: '', VALOR_BASE_FIXA: '', VALOR_MINIMO_RETENCAO: '' }]);
+  }
+  // Ordem do cálculo: primeiro os impostos que não dependem de outro; depois os de base "DEDUZIDA",
+  // cada um só depois do imposto que sai da sua base. Valor do imposto descontado = o calculado na nota
+  // (antes do mínimo de retenção). A lista final volta à ordem original.
+  const calculado = {};   // IMPOSTO_ID -> valor calculado (antes do mínimo)
+  const presentes = {};
+  linhas.forEach(function (l) { presentes[l.IMPOSTO_ID] = true; });
+  const resultado = new Array(linhas.length);
+  let pendentes = linhas.map(function (l, k) { return k; });
+  while (pendentes.length) {
+    const prontos = pendentes.filter(function (k) {
+      const l = linhas[k];
+      return l.TIPO_BASE !== 'DEDUZIDA' || !presentes[l.IMPOSTO_DEDUZIDO_ID] || calculado[l.IMPOSTO_DEDUZIDO_ID] !== undefined;
+    });
+    const rodada = prontos.length ? prontos : pendentes;   // círculo (não deveria acontecer): calcula assim mesmo, com aviso
+    rodada.forEach(function (k) { resultado[k] = calcularUmImposto_(e, linhas[k], estrito, calculado, presentes, !prontos.length); });
+    pendentes = pendentes.filter(function (k) { return rodada.indexOf(k) < 0; });
+  }
+  resultado.forEach(function (item) {
     total += item.VALOR_IMPOSTO;
     itens.push(item);
   });
@@ -2939,6 +3019,21 @@ function conferirNota_(dados, atual) {
   dados.VENCIMENTO = vencimento;
   if (vencimento && vencimento < emissao) throw negocio_('O vencimento não pode ser antes da data de emissão.');
   dados.HISTORICO_MV = historicoMv_(sei, contrato, competencia, atesto);
+
+  // Nota em atraso: com a marca, a data em que chegou é obrigatória (não pode ser depois de hoje nem antes da emissão).
+  const marca = String(v('CHEGOU_EM_ATRASO') || '').toUpperCase();
+  const atrasada = marca === 'SIM' || marca === 'TRUE' || marca === 'S';
+  dados.CHEGOU_EM_ATRASO = atrasada ? 'SIM' : 'NAO';
+  if (atrasada) {
+    const chegada = String(v('DATA_CHEGADA') || '').trim();
+    if (!chegada) throw negocio_('Nota em atraso: informe a data em que a nota chegou.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(chegada)) throw negocio_('Data em que chegou: informe uma data válida.');
+    if (chegada > String(agora_()).slice(0, 10)) throw negocio_('A data em que a nota chegou não pode ser depois de hoje.');
+    if (chegada < emissao) throw negocio_('A data em que a nota chegou não pode ser antes da data de emissão.');
+    dados.DATA_CHEGADA = chegada;
+  } else {
+    dados.DATA_CHEGADA = '';
+  }
 
   // Mesma NF do mesmo fornecedor não entra duas vezes (nota inativa não conta).
   const chave = num.toLowerCase();
@@ -3137,10 +3232,17 @@ function acaoNotasMv_(ctx, d) {
   const siglaPorId = {};
   ler_('IMPOSTOS').forEach(function (i) { siglaPorId[i.ID] = String(i.SIGLA).toUpperCase(); });
   const base = { INSS: 0, IRRF: 0, ISS: 0 };
+  // PIS, COFINS e CSLL: a base só aparece (e entra no "Copiar tudo") quando a nota tem o imposto.
+  const EXTRAS_MV = ['PIS', 'COFINS', 'CSLL'];
+  const extra = {};
   ler_('NOTA_IMPOSTOS').forEach(function (o) {
     if (o.NOTA_ID !== nota.ID || o.STATUS !== 'ATIVO') return;
     const sg = siglaPorId[o.IMPOSTO_ID];
     if (Object.prototype.hasOwnProperty.call(base, sg) && !vazio_(o.BASE_CALCULO)) base[sg] += Number(o.BASE_CALCULO) || 0;
+    if (EXTRAS_MV.indexOf(sg) >= 0) extra[sg] = (extra[sg] || 0) + (vazio_(o.BASE_CALCULO) ? 0 : Number(o.BASE_CALCULO) || 0);
+  });
+  const basesExtras = EXTRAS_MV.filter(function (sg) { return extra[sg] !== undefined; }).map(function (sg) {
+    return { rotulo: (sg === 'PIS' ? 'Base do ' : 'Base da ') + sg + ' (R$)', valor: numeroBr_(dinheiro_(extra[sg])) };
   });
   const forn = obter_('FORNECEDORES', nota.FORNECEDOR_ID) || {};
   const serv = obter_('SERVICOS', nota.SERVICO_ID) || null;
@@ -3167,14 +3269,15 @@ function acaoNotasMv_(ctx, d) {
       { rotulo: 'Vlr líquido da NF', valor: numeroBr_(nota.VALOR_LIQUIDO) },
       { rotulo: 'Base do INSS (R$)', valor: numeroBr_(dinheiro_(base.INSS)) },
       { rotulo: 'Base do IRRF (R$)', valor: numeroBr_(dinheiro_(base.IRRF)) },
-      { rotulo: 'Base do ISS (R$)', valor: numeroBr_(dinheiro_(base.ISS)) },
+      { rotulo: 'Base do ISS (R$)', valor: numeroBr_(dinheiro_(base.ISS)) }
+    ].concat(basesExtras, [
       { rotulo: 'Fornecedor é contribuinte da CPRB?', valor: forn.CPRB === 'SIM' ? 'Sim' : 'Não', soInformacao: true },
       { rotulo: 'Observações', valor: nota.CONTRATO },
       campo('Código de Serviço', ps.valor, ps.descricao),
       campo('Código do CC', pc.valor, pc.descricao),
       { rotulo: 'Data de Vencimento', valor: dataBr_(nota.VENCIMENTO) },
       { rotulo: 'Observação', valor: nota.HISTORICO_MV }
-    ],
+    ]),
     avisos: avisos
   };
 }

@@ -185,6 +185,7 @@ create table if not exists fornecedor_impostos (
   regra_calculo text,
   vigencia_inicio date,
   vigencia_fim date,
+  imposto_deduzido_id text,
   status text,
   criado_em text,
   criado_por text,
@@ -242,6 +243,8 @@ create table if not exists notas_fiscais (
   situacao text,
   historico_mv text,
   observacoes text,
+  chegou_em_atraso text,
+  data_chegada date,
   status text,
   criado_em text,
   criado_por text,
@@ -445,14 +448,17 @@ insert into versoes(tabela) select unnest(array['IMPOSTOS','FORNECEDORES','SERVI
 -- Chave de instalação: serve uma vez só, para criar o primeiro administrador.
 insert into config(chave, valor) values ('chave_instalacao', md5(random()::text || clock_timestamp()::text || random()::text)) on conflict do nothing;
 
--- Dados iniciais: os 4 impostos
+-- Dados iniciais: os 7 impostos
 insert into impostos (id, nome, sigla, tipo_calculo, base_padrao, retido, status, criado_em, criado_por, atualizado_em, atualizado_por)
 select v.id, v.nome, v.sigla, 'PERCENTUAL', 'BRUTO', 'SIM', 'ATIVO', to_char(now() at time zone 'America/Sao_Paulo','YYYY-MM-DD HH24:MI:SS'), 'instalacao', to_char(now() at time zone 'America/Sao_Paulo','YYYY-MM-DD HH24:MI:SS'), 'instalacao'
 from (values
   ('IMP-00001','Contribuição previdenciária (INSS)','INSS'),
   ('IMP-00002','Imposto sobre Serviços (ISS)','ISS'),
   ('IMP-00003','Imposto de Renda Retido na Fonte (IRRF)','IRRF'),
-  ('IMP-00004','Contribuições sociais retidas (CSRF: PIS, COFINS e CSLL)','CSRF')
+  ('IMP-00004','Contribuições sociais retidas (CSRF: PIS, COFINS e CSLL)','CSRF'),
+  ('IMP-00005','Contribuição para o PIS/Pasep (PIS)','PIS'),
+  ('IMP-00006','Contribuição para o Financiamento da Seguridade Social (COFINS)','COFINS'),
+  ('IMP-00007','Contribuição Social sobre o Lucro Líquido (CSLL)','CSLL')
 ) as v(id, nome, sigla)
 where not exists (select 1 from impostos);
 
