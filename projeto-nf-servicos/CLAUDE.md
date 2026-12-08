@@ -76,8 +76,8 @@ Atenção: o conector da conta dá acesso a **todos** os projetos do Supabase de
 
 Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabase (supabase.com/docs/guides/ai-tools/mcp). Confira lá se algo falhar.
 
-## Estado atual (07/12/2026)
-- **Publicadas:** versões 2.1 a 2.5. A 2.4 foi publicada em 01/12/2026 (SQL 10, função `nf` versão 16). A 2.5 foi publicada em 07/12/2026 (SQL 11 rodado, função `nf` versão 17, tela no `main`).
+## Estado atual (08/12/2026)
+- **Publicadas:** versões 2.1 a 2.6. A 2.6 foi publicada em 08/12/2026 (sem SQL, função `nf` versão 18, tela no `main`). A 2.4 foi publicada em 01/12/2026 (SQL 10, função `nf` versão 16). A 2.5 foi publicada em 07/12/2026 (SQL 11 rodado, função `nf` versão 17, tela no `main`).
 - **Versão 2.5 (publicada em 07/12/2026).** Contém:
   1. Base "valor bruto menos outro imposto" (`TIPO_BASE = DEDUZIDA` + `IMPOSTO_DEDUZIDO_ID` em `FORNECEDOR_IMPOSTOS`). Cálculo em ordem de dependência; valor descontado = imposto calculado (antes do mínimo); sem o imposto na nota, usa o bruto com aviso; trava círculo e CSRF.
   2. Impostos PIS, COFINS e CSLL (SQL 11 e instalação nova: 7 impostos). Relatórios e lista de notas: colunas fixas INSS, IRRF, ISS, CSRF + as que aparecerem nas notas.
@@ -85,7 +85,7 @@ Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabas
   4. Tela do MV: bases do PIS, COFINS e CSLL depois da base do ISS, quando a nota tem esses impostos (CSRF fica fora).
   5. Nota em atraso: `CHEGOU_EM_ATRASO` (SIM/NAO) e `DATA_CHEGADA` (obrigatória com a marca, até hoje e não antes da emissão). Relatório "Notas em atraso" (períodos: competência, emissão, atesto, vencimento, data em que chegou).
 - Guia da 2.5: `entrega/GUIA_V2_5_TRIBUTOS_ATRASO.md`.
-- **Versão 2.6: pronta e testada, NÃO publicada.** Está no ramo `v2.6`. Diário em revezamento: `rankingDeColaboradores_` ordena por "há mais tempo sem receber" (maior `ATRIBUIDO_SEQ` de cada pessoa; quem nunca recebeu vem primeiro). A contagem do mês (CARGA) fica só para informação. Sem SQL: publicar a função e depois a tela. Guia: `entrega/GUIA_V2_6_DIARIO_RODIZIO.md`. Teste: `testes/t22_rodizio.mjs`.
+- **Versão 2.6 (publicada em 08/12/2026).** Diário em revezamento: `rankingDeColaboradores_` ordena por "há mais tempo sem receber" (maior `ATRIBUIDO_SEQ` de cada pessoa; quem nunca recebeu vem primeiro). A contagem do mês (CARGA) fica só para informação. Sem SQL. Guia: `entrega/GUIA_V2_6_DIARIO_RODIZIO.md`. Teste: `testes/t22_rodizio.mjs`.
 - O `index.ts` (cerca de 280 KB) é colado pelo Nathaniel no painel do Supabase: a ferramenta de publicar função exige o arquivo inteiro dentro do pedido, com risco de erro.
 
 ## Riscos conhecidos
@@ -96,9 +96,10 @@ Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabas
 - 2.4: "Copiar tudo" inclui o Vlr líquido; rateios antigos só se corrigem editando cada linha; não dá para voltar ao CNPJ único se já houver CNPJ repetido; o CPRB mostrado é a marca do cadastro.
 
 ## Pendências
+- Avisar a equipe: o Diário agora distribui em revezamento (2.6).
 - Avisar a equipe: o "Copiar tudo" do MV tem até 3 linhas a mais nas notas com PIS, COFINS ou CSLL.
 - Medir o espaço do banco de novo em 18/12 (em 01/12: 15 MB de 500 MB).
-- Apagar os ramos `tela-v2.4` e `v2.5` no GitHub (já estão no `main`), se o Nathaniel quiser.
+- Apagar os ramos `tela-v2.4`, `v2.5` e `v2.6` no GitHub (já estão no `main`), se o Nathaniel quiser.
 - Oferecidos e ainda não aceitos: remover o código antigo de celular; apagar `bright-handler`; investigar o `ui_avisos` instável; tirar o Vlr líquido do "Copiar tudo".
 
 ## Dicas de teste numa sessão nova
