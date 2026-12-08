@@ -3288,9 +3288,11 @@ function acaoNotasMv_(ctx, d) {
  *  Todo dia chegam processos que precisam ser lançados. O Diário registra cada um
  *  (Nº do SEI, data, fornecedor) e distribui entre os colaboradores.
  *
- *  Regra de distribuição (justa): vai para quem recebeu MENOS processos no mês do processo.
- *  Se houver empate, vai para quem recebeu há mais tempo (rodízio). Quem não está na lista
- *  "quem recebe hoje" fica de fora. A pessoa pode trocar o colaborador à mão.
+ *  Regra de distribuição (revezamento, desde a versão 2.6): vai para quem está HÁ MAIS TEMPO
+ *  sem receber, entre os marcados em "quem recebe hoje". Quem nunca recebeu vem primeiro.
+ *  Quem fica fora (férias, folga, recesso) não acumula processos para receber na volta:
+ *  só entra de novo na roda. Uma troca manual de colaborador conta como a vez de quem recebeu.
+ *  A contagem do mês (CARGA) continua só para informação.
  *
  *  Ligação com as notas: o Diário e as notas são independentes, mas a situação
  *  (Pendente / Lançada) é a mesma nos dois, ligada pelo Nº do SEI:
@@ -3361,15 +3363,20 @@ function nomeDoColaborador_(id) {
 function rankingDeColaboradores_(dataIso, presentes) {
   const mes = String(dataIso).slice(0, 7);
   const cargas = {}, ultimo = {};
+  // "ultimo": a vez mais recente de cada pessoa = maior número de distribuição (ATRIBUIDO_SEQ);
+  // linhas antigas sem esse número valem 0 e desempatam pelo ID (ordem em que foram criadas).
+  const depois = function (r, u) { const s = Number(r.ATRIBUIDO_SEQ) || 0; return !u || s > u.SEQ || (s === u.SEQ && String(r.ID) > u.ID); };
   ler_('DIARIO').filter(function (r) { return r.STATUS === 'ATIVO'; }).forEach(function (r) {
     if (String(r.DATA).slice(0, 7) === mes) cargas[r.COLABORADOR_ID] = (cargas[r.COLABORADOR_ID] || 0) + 1;
-    if (!ultimo[r.COLABORADOR_ID] || r.ID > ultimo[r.COLABORADOR_ID]) ultimo[r.COLABORADOR_ID] = r.ID;
+    if (depois(r, ultimo[r.COLABORADOR_ID])) ultimo[r.COLABORADOR_ID] = { SEQ: Number(r.ATRIBUIDO_SEQ) || 0, ID: String(r.ID) };
   });
   const lista = ler_('COLABORADORES').filter(function (c) { return c.STATUS === 'ATIVO'; }).map(function (c) {
-    return { ID: c.ID, NOME: c.NOME, CARGA: cargas[c.ID] || 0, ULTIMO: ultimo[c.ID] || '', RECEBE: !presentes || presentes.indexOf(c.ID) >= 0 };
+    return { ID: c.ID, NOME: c.NOME, CARGA: cargas[c.ID] || 0, ULTIMO: ultimo[c.ID] || null, RECEBE: !presentes || presentes.indexOf(c.ID) >= 0 };
   });
+  // revezamento: quem nunca recebeu primeiro; depois quem está há mais tempo sem receber
   const fila = lista.filter(function (c) { return c.RECEBE; }).sort(function (a, b) {
-    return a.CARGA - b.CARGA || String(a.ULTIMO).localeCompare(String(b.ULTIMO)) || a.ID.localeCompare(b.ID);
+    if (!a.ULTIMO || !b.ULTIMO) return (a.ULTIMO ? 1 : 0) - (b.ULTIMO ? 1 : 0) || a.ID.localeCompare(b.ID);
+    return a.ULTIMO.SEQ - b.ULTIMO.SEQ || a.ULTIMO.ID.localeCompare(b.ULTIMO.ID) || a.ID.localeCompare(b.ID);
   });
   return { lista: lista, fila: fila };
 }
@@ -3551,7 +3558,7 @@ function acaoDiarioCriar_(ctx, d) {
     const porPessoa = {};                       // quantas linhas cada pessoa recebeu (na ordem em que aparecem)
     for (let i = 0; i < vezes; i++) {
       const linha = Object.assign({}, dados);
-      // cada linha segue a regra de sempre; as linhas já gravadas contam na carga da pessoa
+      // cada linha segue o revezamento; a linha recém-gravada já conta como a vez da pessoa
       if (automatico) linha.COLABORADOR_ID = escolherColaborador_(linha.DATA, presentes).ID;
       if (rateio) { linha.RATEIO_ID = rateioId; linha.NUMERO_NF = numerosNf[i]; }
       linha.SITUACAO = situacaoDaLinhaDiario_(linha) || 'PENDENTE';

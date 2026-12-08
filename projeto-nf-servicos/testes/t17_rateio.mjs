@@ -1,4 +1,4 @@
-// Rateio no Diário (v2.3): um processo com N lançamentos vira N linhas; cada linha segue a regra justa já existente.
+// Rateio no Diário (v2.3): um processo com N lançamentos vira N linhas; cada linha segue a regra de distribuição (revezamento desde a v2.6).
 import './env.mjs';
 import assert from 'node:assert';
 import { sistemaInstalado, atender } from './ambiente.mjs';
@@ -36,12 +36,12 @@ assert.ok(linhas.every(l => Number(l.rateio_total) === 10 && l.status === 'ATIVO
 ok('10 repetições = 10 linhas, mesmo código de rateio, partes 1 a 10 de 10');
 const conta = {}; linhas.forEach(l => { conta[l.colaborador_id] = (conta[l.colaborador_id] || 0) + 1; });
 assert.strictEqual(conta[col.Lia.ID], undefined, 'quem não veio não recebe');
-assert.strictEqual(conta[col.Ana.ID], 2); assert.strictEqual(conta[col.Bruno.ID], 4); assert.strictEqual(conta[col.Gil.ID], 4);
-const total = (await sql`select colaborador_id, count(*)::int n from diario where data = ${DATA} and status = 'ATIVO' group by 1`);
-const cargas = Object.fromEntries(total.map(t => [t.colaborador_id, t.n]));
-assert.deepStrictEqual([cargas[col.Ana.ID], cargas[col.Bruno.ID], cargas[col.Gil.ID]], [4, 4, 4]);
-assert.deepStrictEqual(r.dados.divisao.map(x => x.quantidade).sort(), [2, 4, 4]);
-ok('divisão justa: Ana (já tinha 2) recebe 2; Bruno e Gil recebem 4; cargas do mês ficam iguais (4, 4, 4); Lia, ausente, nada');
+// v2.6 (revezamento): Bruno e Gil nunca receberam e vêm primeiro; Ana recebeu por último e entra depois deles
+const nome = Object.fromEntries(Object.entries(col).map(([k, c]) => [c.ID, k]));
+assert.deepStrictEqual(linhas.map(l => nome[l.colaborador_id]), ['Bruno', 'Gil', 'Ana', 'Bruno', 'Gil', 'Ana', 'Bruno', 'Gil', 'Ana', 'Bruno']);
+assert.strictEqual(conta[col.Ana.ID], 3); assert.strictEqual(conta[col.Bruno.ID], 4); assert.strictEqual(conta[col.Gil.ID], 3);
+assert.deepStrictEqual(r.dados.divisao.map(x => x.quantidade).sort(), [3, 3, 4]);
+ok('revezamento: Bruno → Gil → Ana → Bruno...; os processos que Ana já tinha não reduzem a vez dela; Lia, ausente, nada');
 const seqs = linhas.map(l => Number(l.atribuido_seq));
 assert.strictEqual(new Set(seqs).size, 10); assert.deepStrictEqual([...seqs].sort((a, b) => a - b), seqs);
 ok('cada linha tem seu número de distribuição, crescente');
