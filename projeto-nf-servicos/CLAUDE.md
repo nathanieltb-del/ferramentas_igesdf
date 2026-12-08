@@ -85,9 +85,11 @@ Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabas
   4. Tela do MV: bases do PIS, COFINS e CSLL depois da base do ISS, quando a nota tem esses impostos (CSRF fica fora).
   5. Nota em atraso: `CHEGOU_EM_ATRASO` (SIM/NAO) e `DATA_CHEGADA` (obrigatória com a marca, até hoje e não antes da emissão). Relatório "Notas em atraso" (períodos: competência, emissão, atesto, vencimento, data em que chegou).
 - Guia da 2.5: `entrega/GUIA_V2_5_TRIBUTOS_ATRASO.md`.
+- **Versão 2.6: pronta e testada, NÃO publicada.** Está no ramo `v2.6`. Diário em revezamento: `rankingDeColaboradores_` ordena por "há mais tempo sem receber" (maior `ATRIBUIDO_SEQ` de cada pessoa; quem nunca recebeu vem primeiro). A contagem do mês (CARGA) fica só para informação. Sem SQL: publicar a função e depois a tela. Guia: `entrega/GUIA_V2_6_DIARIO_RODIZIO.md`. Teste: `testes/t22_rodizio.mjs`.
 - O `index.ts` (cerca de 280 KB) é colado pelo Nathaniel no painel do Supabase: a ferramenta de publicar função exige o arquivo inteiro dentro do pedido, com risco de erro.
 
 ## Riscos conhecidos
+- 2.6: no revezamento, vários processos seguidos dados à mão para a mesma pessoa não são descontados. As contagens do mês podem ficar diferentes entre as pessoas (é o esperado).
 - 2.5: relatórios com colunas variáveis (PIS/COFINS/CSLL só aparecem se houver no período) mudam o formato do Excel.
 - 2.5: só INSS, IRRF e ISS têm campo para alterar a base à mão na nota. A tela do MV mostra as bases do PIS, COFINS e CSLL (só se a nota tem o imposto) e elas entram no "Copiar tudo": quem cola o "Copiar tudo" no MV recebe linhas a mais nessas notas.
 - 2.5: voltar à função 2.4 com fornecedor usando base DEDUZIDA faz a função antiga pedir a base à mão.

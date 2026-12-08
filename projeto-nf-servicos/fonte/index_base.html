@@ -3581,8 +3581,8 @@ function telaNotaForm(id) {
 /* =====================================================================
    DIÁRIO
    Todo dia chegam processos. Aqui a pessoa registra cada um (Nº do SEI, data, fornecedor)
-   e o sistema distribui entre os colaboradores: quem tem menos processos no mês recebe primeiro;
-   em caso de empate, vai para quem recebeu há mais tempo. A situação (Pendente / Lançada)
+   e o sistema distribui entre os colaboradores em revezamento: recebe quem está há mais tempo
+   sem receber (versão 2.6). A situação (Pendente / Lançada)
    é a mesma nas notas e no Diário, ligada pelo Nº do SEI.
    ===================================================================== */
 function telaDiario() {
@@ -3637,7 +3637,7 @@ function telaDiario() {
           c.PROXIMO ? h('span', { class: 'selo ativo', texto: 'Próximo' }) : null,
           h('span', { class: 'carga', title: 'Processos recebidos em ' + mesTxt, texto: c.CARGA + (c.CARGA === 1 ? ' processo' : ' processos') }));
       })),
-      h('p', { class: 'ajuda', style: 'margin-top:10px', texto: 'Contagem do mês ' + mesTxt + '. Regra: recebe quem tem menos processos no mês; em caso de empate, quem recebeu há mais tempo.' }));
+      h('p', { class: 'ajuda', style: 'margin-top:10px', texto: 'Regra: revezamento. Recebe quem está há mais tempo sem receber, entre os marcados. Quem volta de férias ou folga entra na roda, sem acumular processos. A contagem do mês ' + mesTxt + ' é só para informação.' }));
     const prox = lista.find(c => c.PROXIMO);
     dicaFila.textContent = prox ? 'Em "Automático", o próximo processo vai para ' + prox.NOME + '.' : 'Marque pelo menos um colaborador em "Quem recebe hoje".';
   }
@@ -3682,7 +3682,7 @@ function telaDiario() {
     campoRateio.addEventListener('change', () => { ajustarRateio(); if (campoRateio.checked) campoRepet.focus(); });
     campoRepet.addEventListener('input', () => desenharNfs());
     blocoRepet = h('div', { class: 'campo', hidden: true }, h('label', { for: 'd-REPETICOES', texto: 'Número de repetições (de 2 a 50)' }), campoRepet,
-      h('p', { class: 'ajuda', texto: 'O processo vira uma linha para cada repetição. Cada linha vai para quem tem menos processos no mês, entre os marcados em "Quem recebe hoje". Informe o número da NF de cada linha: assim cada colaborador sabe qual é a sua nota.' }), blocoNfs);
+      h('p', { class: 'ajuda', texto: 'O processo vira uma linha para cada repetição. Cada linha vai para a próxima pessoa do revezamento, entre os marcados em "Quem recebe hoje". Informe o número da NF de cada linha: assim cada colaborador sabe qual é a sua nota.' }), blocoNfs);
     const salvar = h('button', { type: 'submit', class: 'botao', texto: 'Registrar e distribuir' });
     const campoDe = (id, rotulo, entrada, extra) => h('div', { class: 'campo' + (extra ? ' ' + extra : '') }, h('label', { for: id, texto: rotulo }), entrada);
     const form = h('form', { novalidate: true, onsubmit: ev => {
