@@ -22,6 +22,7 @@ Se a função do Supabase estiver em outra versão, o rodapé mostra um aviso em
 | 2.4 | 01/12/2026 | CNPJ repetido só alerta (cadastro e importação, que agora usa CNPJ + razão social); rateio exige o número da NF de cada linha e a situação passa a valer por linha; tela do MV com valor líquido e CPRB; relatório detalhado com a coluna Observações (tela, Excel e PDF) e tabela ajustada ao cartão; selo "Falta a NF" nas linhas de rateio antigas, que se corrigem pela edição (rode a migração 10 antes de colar a função) |
 | 2.5 | 07/12/2026 | Base "valor bruto menos outro imposto" na tributação do fornecedor (ex.: PIS e COFINS = bruto − ISS); impostos PIS, COFINS e CSLL separados; relatórios e lista de notas mostram uma coluna para cada imposto que aparecer; Diário abre do dia 1º do mês até hoje; tela do MV com as bases do PIS, COFINS e CSLL quando a nota tem esses impostos (entram no "Copiar tudo"); marca "Nota chegou em atraso" com a data em que chegou e novo relatório "Notas em atraso" (tela, Excel e PDF) (rode a migração 11 antes de colar a função) |
 | 2.6 | 08/12/2026 | Diário distribui em revezamento: recebe quem está há mais tempo sem receber, entre os marcados em "Quem recebe hoje"; quem volta de férias, folga ou recesso entra na roda sem acumular processos (sem SQL) |
+| 2.6 (ajuste) | 09/12/2026 | Só a tela: o relatório "Retenções por imposto" agrupa as notas pelo mês da data de emissão (coluna "Mês de emissão") e o filtro abre em "Data de emissão". A função não muda |
 
 As datas das versões 1.0 a 1.4 não foram registradas.
 

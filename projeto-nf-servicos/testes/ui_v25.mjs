@@ -101,6 +101,12 @@ try {
   const cabRet = (await p.locator('.tabela-relatorio thead th').allInnerTexts()).join('|');
   assert.ok(cabRet.includes('INSS|IRRF|ISS|CSRF|PIS|COFINS|CSLL'), cabRet);
   ok('Retenções por imposto: colunas ' + cabRet);
+  // ajuste de 09/12/2026: linhas pelo mês da data de emissão (a nota tem competência 10/2026 e emissão 18/11/2026)
+  assert.ok(cabRet.startsWith('Mês de emissão|'), cabRet);
+  const meses = await p.locator('.tabela-relatorio tbody tr td:first-child').allInnerTexts();
+  assert.ok(meses.includes('11/2026') && !meses.includes('10/2026'), meses.join('|'));
+  assert.strictEqual(await p.locator('#rel-periodo').inputValue(), 'EMISSAO');
+  ok('Retenções por imposto: 1ª coluna "Mês de emissão" (11/2026, e não a competência 10/2026); período abre em "Data de emissão"');
 
   // 5) Notas em atraso
   await p.getByRole('button', { name: 'Notas em atraso' }).click();

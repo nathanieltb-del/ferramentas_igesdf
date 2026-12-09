@@ -86,6 +86,7 @@ Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabas
   5. Nota em atraso: `CHEGOU_EM_ATRASO` (SIM/NAO) e `DATA_CHEGADA` (obrigatória com a marca, até hoje e não antes da emissão). Relatório "Notas em atraso" (períodos: competência, emissão, atesto, vencimento, data em que chegou).
 - Guia da 2.5: `entrega/GUIA_V2_5_TRIBUTOS_ATRASO.md`.
 - **Versão 2.6 (publicada em 08/12/2026).** Diário em revezamento: `rankingDeColaboradores_` ordena por "há mais tempo sem receber" (maior `ATRIBUIDO_SEQ` de cada pessoa; quem nunca recebeu vem primeiro). A contagem do mês (CARGA) fica só para informação. Sem SQL. Guia: `entrega/GUIA_V2_6_DIARIO_RODIZIO.md`. Teste: `testes/t22_rodizio.mjs`.
+- **Ajuste da 2.6 (09/12/2026), só tela, sem mudar o número da versão:** relatório "Retenções por imposto" agrupado pelo mês da data de emissão (coluna "Mês de emissão"); o filtro de período abre em "Data de emissão" (`periodoPadrao`). A função não muda.
 - O `index.ts` (cerca de 280 KB) é colado pelo Nathaniel no painel do Supabase: a ferramenta de publicar função exige o arquivo inteiro dentro do pedido, com risco de erro.
 
 ## Riscos conhecidos

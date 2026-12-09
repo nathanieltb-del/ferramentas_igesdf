@@ -3925,13 +3925,15 @@ function telaDiario() {
    ===================================================================== */
 const RELATORIOS = [
   { chave: 'mv', nome: 'Pendentes e lançadas no MV', texto: 'Cada nota com a situação no MV. Mostra o que ainda falta lançar.' },
-  { chave: 'retencoes', nome: 'Retenções por imposto', texto: 'Total de cada imposto (INSS, IRRF, ISS, CSRF e, se houver, PIS, COFINS, CSLL) de cada competência.' },
+  { chave: 'retencoes', nome: 'Retenções por imposto', texto: 'Total de cada imposto (INSS, IRRF, ISS, CSRF e, se houver, PIS, COFINS, CSLL) de cada mês de emissão da nota fiscal.' },
   { chave: 'fornecedor', nome: 'Notas por fornecedor', texto: 'Valor bruto, retenções e valor líquido de cada fornecedor.' },
   { chave: 'atraso', nome: 'Notas em atraso', texto: 'Só as notas marcadas como "chegou em atraso": as mesmas colunas do relatório detalhado e a data em que cada nota chegou.' },
   { chave: 'detalhado', nome: 'Relatório detalhado', texto: 'Uma linha por nota: datas, valor da nota, valor de cada tributo, total retido, valor líquido e as observações da nota.' }
 ];
 const PERIODOS_RELATORIO = [['COMPETENCIA', 'Competência', 'COMPETENCIA'], ['EMISSAO', 'Data de emissão', 'DATA_EMISSAO'], ['ATESTO', 'Data do atesto', 'DATA_ATESTO'], ['VENCIMENTO', 'Data de vencimento', 'VENCIMENTO'], ['CHEGADA', 'Data em que chegou', 'DATA_CHEGADA']];
 // "Data em que chegou" só existe no relatório "Notas em atraso".
+// Período com que cada relatório abre: detalhado e retenções pela emissão; atraso pela chegada; os outros pela competência.
+const periodoPadrao = chave => chave === 'detalhado' || chave === 'retencoes' ? 'EMISSAO' : (chave === 'atraso' ? 'CHEGADA' : 'COMPETENCIA');
 const periodosDoRelatorio = chave => PERIODOS_RELATORIO.filter(p => (chave !== 'detalhado' || p[0] !== 'COMPETENCIA') && (chave === 'atraso' || p[0] !== 'CHEGADA'));
 // Impostos que viram coluna: os quatro de sempre e, depois, qualquer outro que apareça nas notas (PIS, COFINS, CSLL...).
 const SIGLAS_FIXAS = ['INSS', 'IRRF', 'ISS', 'CSRF'], ORDEM_SIGLAS = ['INSS', 'IRRF', 'ISS', 'CSRF', 'PIS', 'COFINS', 'CSLL'];
@@ -4003,12 +4005,13 @@ function montarRelatorio(chave, notas, ref, opcoes) {
   }
   if (chave === 'retencoes') {
     const grupos = new Map();
-    notas.forEach(n => { const k = n.COMPETENCIA || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(n); });
+    // cada linha = um mês da DATA DE EMISSÃO da nota (não a competência cadastrada)
+    notas.forEach(n => { const k = String(n.DATA_EMISSAO || '').slice(0, 7); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(n); });
     const chaves = [...grupos.keys()].sort();
     const siglas = siglasDasNotas(notas);
     return {
-      colunas: [{ t: 'Competência' }, { t: 'Notas', tipo: 'int' }, { t: 'Valor bruto', tipo: 'moeda' }, ...siglas.map(s => ({ t: s, tipo: 'moeda' })), { t: 'Total retido', tipo: 'moeda' }, { t: 'Valor líquido', tipo: 'moeda' }],
-      linhas: chaves.map(k => { const l = grupos.get(k); return [competenciaBr(k), l.length, somarRel(l, bruto), ...siglas.map(s => somarRel(l, n => imposto(n, s))), somarRel(l, ret), somarRel(l, liq)]; }),
+      colunas: [{ t: 'Mês de emissão' }, { t: 'Notas', tipo: 'int' }, { t: 'Valor bruto', tipo: 'moeda' }, ...siglas.map(s => ({ t: s, tipo: 'moeda' })), { t: 'Total retido', tipo: 'moeda' }, { t: 'Valor líquido', tipo: 'moeda' }],
+      linhas: chaves.map(k => { const l = grupos.get(k); return [k ? competenciaBr(k) : 'Sem data de emissão', l.length, somarRel(l, bruto), ...siglas.map(s => somarRel(l, n => imposto(n, s))), somarRel(l, ret), somarRel(l, liq)]; }),
       total: ['Total', notas.length, somarRel(notas, bruto), ...siglas.map(s => somarRel(notas, n => imposto(n, s))), somarRel(notas, ret), somarRel(notas, liq)],
       resumo: [['Total retido', moedaBr(somarRel(notas, ret)) + ' em ' + nome(notas.length)]]
     };
@@ -4355,8 +4358,8 @@ function telaRelatorios() {
   function desenharAbas() {
     abas.replaceChildren(...RELATORIOS.map(r => h('button', { type: 'button', 'aria-pressed': r.chave === atual ? 'true' : 'false', texto: r.nome,
       onclick: () => { atual = r.chave;
-        if (atual === 'atraso' && filtro.periodoPor !== 'CHEGADA') { filtro.periodoPor = 'CHEGADA'; filtro.de = ''; filtro.ate = ''; }
-        if (!periodosDoRelatorio(atual).some(p => p[0] === filtro.periodoPor)) { filtro.periodoPor = atual === 'detalhado' ? 'EMISSAO' : 'COMPETENCIA'; filtro.de = ''; filtro.ate = ''; }
+        if ((atual === 'atraso' || atual === 'retencoes') && filtro.periodoPor !== periodoPadrao(atual)) { filtro.periodoPor = periodoPadrao(atual); filtro.de = ''; filtro.ate = ''; }
+        if (!periodosDoRelatorio(atual).some(p => p[0] === filtro.periodoPor)) { filtro.periodoPor = periodoPadrao(atual); filtro.de = ''; filtro.ate = ''; }
         pag.inicio(); desenharAbas(); desenharFiltros(); desenharResultado(); } })));
     textoAba.textContent = RELATORIOS.find(r => r.chave === atual).texto;
   }
@@ -4384,7 +4387,7 @@ function telaRelatorios() {
       atual === 'detalhado' ? campoRel('Competência até (mês/ano)', 'rel-comp-ate', entradaComp('rel-comp-ate', 'compAte')) : null,
       campoRel('Fornecedor', 'rel-fornecedor', forn, 'largo'), sit,
       atual === 'detalhado' || atual === 'atraso' ? h('label', { class: 'marcar', for: 'rel-bases', style: 'margin-bottom:16px' }, marcaBases, 'Mostrar a base de cálculo de cada tributo') : null,
-      h('button', { type: 'button', class: 'botao claro', texto: 'Limpar filtros', onclick: () => { Object.assign(filtro, { periodoPor: atual === 'detalhado' ? 'EMISSAO' : (atual === 'atraso' ? 'CHEGADA' : 'COMPETENCIA'), de: '', ate: '', fornecedor: '', situacao: 'TODAS', compDe: '', compAte: '' }); pag.inicio(); desenharFiltros(); desenharResultado(); } })));
+      h('button', { type: 'button', class: 'botao claro', texto: 'Limpar filtros', onclick: () => { Object.assign(filtro, { periodoPor: periodoPadrao(atual), de: '', ate: '', fornecedor: '', situacao: 'TODAS', compDe: '', compAte: '' }); pag.inicio(); desenharFiltros(); desenharResultado(); } })));
   }
 
   function desenharResultado() {
