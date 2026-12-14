@@ -91,8 +91,13 @@ await api('diario.inativar', { ID: d5.dados.registro.ID }); r = await api('aviso
 ok('processo excluído do Diário some do aviso');
 
 // consulta sem ligação e token ruim
-r = await api('avisos.meus', {}, uCons.token); assert.strictEqual(r.dados.vinculado, false);
-r = await api('avisos.visto', { ate: 1 }, uCons.token); assert.ok(r.ok); assert.strictEqual(r.dados.vinculado, false);
+r = await api('avisos.meus', {}, uCons.token); assert.strictEqual(r.codigo, 'SEM_PERMISSAO', 'v2.7: o Consulta não vê o Diário');
+r = await api('avisos.visto', { ate: 1 }, uCons.token); assert.strictEqual(r.codigo, 'SEM_PERMISSAO');
+for (const acao of ['diario.listar', 'diario.cargas', 'cadastros.listar', 'tributacao.listar', 'tributacao.resumo']) {
+  r = await api(acao, { cadastro: 'fornecedores' }, uCons.token); assert.strictEqual(r.codigo, 'SEM_PERMISSAO', acao);
+}
+r = await api('notas.listar', {}, uCons.token); assert.ok(r.ok, 'o Consulta continua vendo as notas');
+r = await api('notas.mv', {}, uCons.token); assert.ok(r.codigo !== 'SEM_PERMISSAO', 'o Consulta continua com a tela do MV');
 r = await api('avisos.meus', {}, 'lixo.lixo.lixo.lixo'); assert.strictEqual(r.ok, false);
 ok('sem ligação: nada acontece; sem login: recusado');
 

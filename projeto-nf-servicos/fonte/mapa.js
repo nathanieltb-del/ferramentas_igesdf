@@ -32,9 +32,9 @@ const MAPA_CAMPOS = ['NUMERO_SEI', 'ASSUNTO', 'ETIQUETA_ID', 'TIPO_ID', 'UNIDADE
 const MAPA_CAMPOS_VISTO = { faixa: 'FAIXA_VISTA', prazo: 'PRAZO_VISTO', em: 'VISTO_EM' };
 const MAPA_CAMPOS_PUSH = { faixa: 'FAIXA_PUSH', prazo: 'PRAZO_PUSH', em: 'PUSH_EM' };
 
-ACOES['mapa.listar'] = { minimo: 'CONSULTA', fn: acaoMapaListar_ };
-ACOES['mapa.meus'] = { minimo: 'CONSULTA', fn: acaoMapaMeus_ };
-ACOES['mapa.visto'] = { minimo: 'CONSULTA', fn: acaoMapaVisto_ };
+ACOES['mapa.listar'] = { minimo: 'OPERADOR', fn: acaoMapaListar_ };
+ACOES['mapa.meus'] = { minimo: 'OPERADOR', fn: acaoMapaMeus_ };
+ACOES['mapa.visto'] = { minimo: 'OPERADOR', fn: acaoMapaVisto_ };
 ACOES['mapa.criar'] = { minimo: 'OPERADOR', fn: acaoMapaCriar_ };
 ACOES['mapa.atualizar'] = { minimo: 'OPERADOR', fn: acaoMapaAtualizar_ };
 ACOES['mapa.criar_item'] = { minimo: 'OPERADOR', fn: acaoMapaCriarItem_ };
@@ -42,8 +42,8 @@ ACOES['mapa.situacao'] = { minimo: 'OPERADOR', fn: acaoMapaSituacao_ };
 ACOES['mapa.excluir'] = { minimo: 'GESTOR', fn: acaoMapaExcluir_ };
 ACOES['mapa.inativar'] = { minimo: 'GESTOR', fn: acaoMapaInativar_ };
 ACOES['mapa.reativar'] = { minimo: 'GESTOR', fn: acaoMapaReativar_ };
-ACOES['alertas.obter'] = { minimo: 'CONSULTA', fn: acaoAlertasObter_ };
-ACOES['alertas.salvar'] = { minimo: 'CONSULTA', fn: acaoAlertasSalvar_ };
+ACOES['alertas.obter'] = { minimo: 'OPERADOR', fn: acaoAlertasObter_ };
+ACOES['alertas.salvar'] = { minimo: 'OPERADOR', fn: acaoAlertasSalvar_ };
 ACOES['alertas.padrao'] = { minimo: 'ADMIN', fn: acaoAlertasPadrao_ };
 // Rotina diária (agendada no banco): pública, mas só responde com a chave certa. Grava (marca os alertas enviados).
 ACOES['mapa.rotina'] = { publico: true, grava: true, fn: acaoMapaRotina_ };
@@ -148,7 +148,7 @@ function mapaDestinatarios_(proc, acomp, usuarios) {
   const lista = [];
   const poe = function (uid, papel) {
     const u = usuarios[uid];
-    if (!uid || !u || u.STATUS !== 'ATIVO') return;
+    if (!uid || !u || u.STATUS !== 'ATIVO' || u.PERFIL === 'CONSULTA') return;   // v2.7: o perfil Consulta não vê o Mapa
     if (lista.some(function (x) { return x.uid === uid; })) return;
     lista.push({ uid: uid, papel: papel });
   };

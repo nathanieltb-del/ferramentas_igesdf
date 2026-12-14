@@ -18,7 +18,7 @@ import postgres from 'npm:postgres@3.4.5';
  * ========================================================================== */
 
 const CFG = {
-  VERSAO: '2.6',
+  VERSAO: '2.7',
   // LOGIN: true  = o sistema pede e-mail e senha e confere o perfil em cada ação (uso normal).
   //        false = só para testes: abre sem login e bloqueia as ações de login. Não use com dados reais.
   EXIGIR_LOGIN: true,
@@ -595,14 +595,14 @@ const ACOES = {
   'usuarios.reativar':        { login: true, minimo: 'ADMIN', fn: acaoUsuariosReativar_ },
   'usuarios.redefinirSenha':  { login: true, minimo: 'ADMIN', fn: acaoUsuariosRedefinirSenha_ },
   // Cadastros da Manutenção (Etapa 4). Ler: qualquer perfil. Gravar: GESTOR ou ADMIN (vale quando o login voltar).
-  'cadastros.listar':         { minimo: 'CONSULTA', fn: acaoCadastrosListar_ },
+  'cadastros.listar':         { minimo: 'OPERADOR', fn: acaoCadastrosListar_ },
   'cadastros.criar':          { minimo: 'GESTOR', fn: acaoCadastrosCriar_ },
   'cadastros.atualizar':      { minimo: 'GESTOR', fn: acaoCadastrosAtualizar_ },
   'cadastros.inativar':       { minimo: 'GESTOR', fn: acaoCadastrosInativar_ },
   'cadastros.reativar':       { minimo: 'GESTOR', fn: acaoCadastrosReativar_ },
   // Tributação por fornecedor (Etapa 5)
-  'tributacao.listar':        { minimo: 'CONSULTA', fn: acaoTributacaoListar_ },
-  'tributacao.resumo':        { minimo: 'CONSULTA', fn: acaoTributacaoResumo_ },
+  'tributacao.listar':        { minimo: 'OPERADOR', fn: acaoTributacaoListar_ },
+  'tributacao.resumo':        { minimo: 'OPERADOR', fn: acaoTributacaoResumo_ },
   // Notas fiscais (Etapa 6)
   'notas.listar':             { minimo: 'CONSULTA', fn: acaoNotasListar_ },
   'notas.obter':              { minimo: 'CONSULTA', fn: acaoNotasObter_ },
@@ -614,10 +614,10 @@ const ACOES = {
   'notas.reativar':           { minimo: 'OPERADOR', fn: acaoNotasReativar_ },
   'notas.mv':                 { minimo: 'CONSULTA', fn: acaoNotasMv_ },
   // Diário: distribuição diária dos processos entre os colaboradores
-  'avisos.meus':              { minimo: 'CONSULTA', fn: acaoAvisosMeus_ },
-  'avisos.visto':             { minimo: 'CONSULTA', fn: acaoAvisosVisto_ },
-  'diario.listar':            { minimo: 'CONSULTA', fn: acaoDiarioListar_ },
-  'diario.cargas':            { minimo: 'CONSULTA', fn: acaoDiarioCargas_ },
+  'avisos.meus':              { minimo: 'OPERADOR', fn: acaoAvisosMeus_ },
+  'avisos.visto':             { minimo: 'OPERADOR', fn: acaoAvisosVisto_ },
+  'diario.listar':            { minimo: 'OPERADOR', fn: acaoDiarioListar_ },
+  'diario.cargas':            { minimo: 'OPERADOR', fn: acaoDiarioCargas_ },
   'diario.criar':             { minimo: 'OPERADOR', fn: acaoDiarioCriar_ },
   'diario.atualizar':         { minimo: 'OPERADOR', fn: acaoDiarioAtualizar_ },
   'diario.situacao':          { minimo: 'OPERADOR', fn: acaoDiarioSituacao_ },
@@ -4291,7 +4291,7 @@ function avisarPush_(colaboradorId, ctx) {
   const c = obter_('COLABORADORES', String(colaboradorId || ''));
   if (!c || c.STATUS !== 'ATIVO' || !c.USUARIO_ID || c.USUARIO_ID === ctx.usuario.ID) return;
   const u = obter_('USUARIOS', c.USUARIO_ID);
-  if (!u || u.STATUS !== 'ATIVO') return;
+  if (!u || u.STATUS !== 'ATIVO' || u.PERFIL === 'CONSULTA') return;   // v2.7: o perfil Consulta não vê o Diário
   if (_push.indexOf(u.ID) < 0) _push.push(u.ID);
 }
 
@@ -4329,9 +4329,9 @@ const MAPA_CAMPOS = ['NUMERO_SEI', 'ASSUNTO', 'ETIQUETA_ID', 'TIPO_ID', 'UNIDADE
 const MAPA_CAMPOS_VISTO = { faixa: 'FAIXA_VISTA', prazo: 'PRAZO_VISTO', em: 'VISTO_EM' };
 const MAPA_CAMPOS_PUSH = { faixa: 'FAIXA_PUSH', prazo: 'PRAZO_PUSH', em: 'PUSH_EM' };
 
-ACOES['mapa.listar'] = { minimo: 'CONSULTA', fn: acaoMapaListar_ };
-ACOES['mapa.meus'] = { minimo: 'CONSULTA', fn: acaoMapaMeus_ };
-ACOES['mapa.visto'] = { minimo: 'CONSULTA', fn: acaoMapaVisto_ };
+ACOES['mapa.listar'] = { minimo: 'OPERADOR', fn: acaoMapaListar_ };
+ACOES['mapa.meus'] = { minimo: 'OPERADOR', fn: acaoMapaMeus_ };
+ACOES['mapa.visto'] = { minimo: 'OPERADOR', fn: acaoMapaVisto_ };
 ACOES['mapa.criar'] = { minimo: 'OPERADOR', fn: acaoMapaCriar_ };
 ACOES['mapa.atualizar'] = { minimo: 'OPERADOR', fn: acaoMapaAtualizar_ };
 ACOES['mapa.criar_item'] = { minimo: 'OPERADOR', fn: acaoMapaCriarItem_ };
@@ -4339,8 +4339,8 @@ ACOES['mapa.situacao'] = { minimo: 'OPERADOR', fn: acaoMapaSituacao_ };
 ACOES['mapa.excluir'] = { minimo: 'GESTOR', fn: acaoMapaExcluir_ };
 ACOES['mapa.inativar'] = { minimo: 'GESTOR', fn: acaoMapaInativar_ };
 ACOES['mapa.reativar'] = { minimo: 'GESTOR', fn: acaoMapaReativar_ };
-ACOES['alertas.obter'] = { minimo: 'CONSULTA', fn: acaoAlertasObter_ };
-ACOES['alertas.salvar'] = { minimo: 'CONSULTA', fn: acaoAlertasSalvar_ };
+ACOES['alertas.obter'] = { minimo: 'OPERADOR', fn: acaoAlertasObter_ };
+ACOES['alertas.salvar'] = { minimo: 'OPERADOR', fn: acaoAlertasSalvar_ };
 ACOES['alertas.padrao'] = { minimo: 'ADMIN', fn: acaoAlertasPadrao_ };
 // Rotina diária (agendada no banco): pública, mas só responde com a chave certa. Grava (marca os alertas enviados).
 ACOES['mapa.rotina'] = { publico: true, grava: true, fn: acaoMapaRotina_ };
@@ -4445,7 +4445,7 @@ function mapaDestinatarios_(proc, acomp, usuarios) {
   const lista = [];
   const poe = function (uid, papel) {
     const u = usuarios[uid];
-    if (!uid || !u || u.STATUS !== 'ATIVO') return;
+    if (!uid || !u || u.STATUS !== 'ATIVO' || u.PERFIL === 'CONSULTA') return;   // v2.7: o perfil Consulta não vê o Mapa
     if (lista.some(function (x) { return x.uid === uid; })) return;
     lista.push({ uid: uid, papel: papel });
   };

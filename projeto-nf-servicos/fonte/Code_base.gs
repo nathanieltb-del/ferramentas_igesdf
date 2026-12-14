@@ -1636,14 +1636,14 @@ const ACOES = {
   'usuarios.reativar':        { login: true, minimo: 'ADMIN', fn: acaoUsuariosReativar_ },
   'usuarios.redefinirSenha':  { login: true, minimo: 'ADMIN', fn: acaoUsuariosRedefinirSenha_ },
   // Cadastros da Manutenção (Etapa 4). Ler: qualquer perfil. Gravar: GESTOR ou ADMIN (vale quando o login voltar).
-  'cadastros.listar':         { minimo: 'CONSULTA', fn: acaoCadastrosListar_ },
+  'cadastros.listar':         { minimo: 'OPERADOR', fn: acaoCadastrosListar_ },
   'cadastros.criar':          { minimo: 'GESTOR', fn: acaoCadastrosCriar_ },
   'cadastros.atualizar':      { minimo: 'GESTOR', fn: acaoCadastrosAtualizar_ },
   'cadastros.inativar':       { minimo: 'GESTOR', fn: acaoCadastrosInativar_ },
   'cadastros.reativar':       { minimo: 'GESTOR', fn: acaoCadastrosReativar_ },
   // Tributação por fornecedor (Etapa 5)
-  'tributacao.listar':        { minimo: 'CONSULTA', fn: acaoTributacaoListar_ },
-  'tributacao.resumo':        { minimo: 'CONSULTA', fn: acaoTributacaoResumo_ },
+  'tributacao.listar':        { minimo: 'OPERADOR', fn: acaoTributacaoListar_ },
+  'tributacao.resumo':        { minimo: 'OPERADOR', fn: acaoTributacaoResumo_ },
   // Notas fiscais (Etapa 6)
   'notas.listar':             { minimo: 'CONSULTA', fn: acaoNotasListar_ },
   'notas.obter':              { minimo: 'CONSULTA', fn: acaoNotasObter_ },
@@ -1655,10 +1655,10 @@ const ACOES = {
   'notas.reativar':           { minimo: 'OPERADOR', fn: acaoNotasReativar_ },
   'notas.mv':                 { minimo: 'CONSULTA', fn: acaoNotasMv_ },
   // Diário: distribuição diária dos processos entre os colaboradores
-  'avisos.meus':              { minimo: 'CONSULTA', fn: acaoAvisosMeus_ },
-  'avisos.visto':             { minimo: 'CONSULTA', fn: acaoAvisosVisto_ },
-  'diario.listar':            { minimo: 'CONSULTA', fn: acaoDiarioListar_ },
-  'diario.cargas':            { minimo: 'CONSULTA', fn: acaoDiarioCargas_ },
+  'avisos.meus':              { minimo: 'OPERADOR', fn: acaoAvisosMeus_ },
+  'avisos.visto':             { minimo: 'OPERADOR', fn: acaoAvisosVisto_ },
+  'diario.listar':            { minimo: 'OPERADOR', fn: acaoDiarioListar_ },
+  'diario.cargas':            { minimo: 'OPERADOR', fn: acaoDiarioCargas_ },
   'diario.criar':             { minimo: 'OPERADOR', fn: acaoDiarioCriar_ },
   'diario.atualizar':         { minimo: 'OPERADOR', fn: acaoDiarioAtualizar_ },
   'diario.situacao':          { minimo: 'OPERADOR', fn: acaoDiarioSituacao_ },

@@ -95,8 +95,9 @@ teste('inativar e reativar: só gestor; processo inativo não se altera', async 
   erro(await api('mapa.reativar', { ID: r.ID }, ana.token), 'permissão');
   assert.strictEqual((await ok('mapa.reativar', { ID: r.ID }, gil.token)).registro.STATUS, 'ATIVO');
 });
-teste('consulta: vê a lista e as referências, mas não altera', async () => {
-  const l = await ok('mapa.listar', {}, cris.token);
+teste('consulta (v2.7): não abre o Mapa; o operador vê a lista e as referências', async () => {
+  for (const acao of ['mapa.listar', 'mapa.meus', 'mapa.visto', 'alertas.obter', 'alertas.salvar']) erro(await api(acao, {}, cris.token), 'permissão');
+  const l = await ok('mapa.listar', {}, ana.token);
   assert.ok(l.registros.length >= 6); assert.ok(l.referencias.ETIQUETAS.length === 1); assert.ok(l.referencias.USUARIOS.length >= 5);
   assert.ok(l.fases.length >= 4 && l.fases.every(f => f.id && f.rotulo && f.grupo)); assert.ok(l.referencias.TIPOS.length >= 3 && Array.isArray(l.referencias.UNIDADES) && l.referencias.DOCS === undefined, 'documento pendente saiu da v2.0');
   erro(await api('mapa.atualizar', { ID: l.registros[0].ID, dados: { ASSUNTO: 'X' } }, cris.token), 'permissão');
@@ -105,19 +106,20 @@ teste('consulta: vê a lista e as referências, mas não altera', async () => {
 
 let pAlerta;
 teste('popup: aparece "novo para você", some depois de visto, volta quando o prazo muda', async () => {
-  const r = (await ok('mapa.criar', base(10, { PRAZO: diaMais(2), RESPONSAVEL_ID: bia.id, ACOMPANHANTES: [cris.id] }), ana.token)).registro;
+  const r = (await ok('mapa.criar', base(10, { PRAZO: diaMais(2), RESPONSAVEL_ID: bia.id, ACOMPANHANTES: [cris.id, gil.id] }), ana.token)).registro;
   pAlerta = r;
   let m = await ok('mapa.meus', {}, bia.token);
   let it = m.itens.find(x => x.ID === r.ID);
   assert.ok(it, 'a responsável recebe o alerta'); assert.strictEqual(it.NOVO, true); assert.strictEqual(it.PAPEL, 'RESPONSAVEL'); assert.strictEqual(it.FAIXA, 3); assert.strictEqual(it.DIAS, 2);
-  const c = await ok('mapa.meus', {}, cris.token);
+  const c = await ok('mapa.meus', {}, gil.token);
   assert.strictEqual(c.itens.find(x => x.ID === r.ID).PAPEL, 'ACOMPANHANTE');
+  assert.strictEqual((await sql`select count(*)::int n from mapa_avisos where processo_id = ${r.ID} and usuario_id = ${cris.id}`)[0].n, 0, 'v2.7: acompanhante com perfil Consulta não recebe aviso');
   const a = await ok('mapa.meus', {}, ana.token);
   assert.ok(!a.itens.find(x => x.ID === r.ID), 'quem cadastrou e não é destinatário não recebe');
   await ok('mapa.visto', { ids: [r.ID] }, bia.token);
   m = await ok('mapa.meus', {}, bia.token);
   assert.ok(!m.itens.find(x => x.ID === r.ID), 'depois de visto, não repete na mesma faixa');
-  assert.ok((await ok('mapa.meus', {}, cris.token)).itens.find(x => x.ID === r.ID), 'o visto é de cada pessoa');
+  assert.ok((await ok('mapa.meus', {}, gil.token)).itens.find(x => x.ID === r.ID), 'o visto é de cada pessoa');
   await ok('mapa.atualizar', { ID: r.ID, dados: { PRAZO: diaMais(1) } }, ana.token);
   m = await ok('mapa.meus', {}, bia.token);
   it = m.itens.find(x => x.ID === r.ID);
@@ -158,7 +160,7 @@ teste('dias de alerta do usuário: escolher, validar, "0", voltar ao padrão', a
   erro(await api('alertas.salvar', { dias: 'abc' }, ana.token), 'números');
   erro(await api('alertas.salvar', { dias: '400' }, ana.token), '365');
   erro(await api('alertas.salvar', { dias: '1,2,3,4,5,6,7,8,9' }, ana.token), 'no máximo');
-  const s = await ok('alertas.salvar', { dias: ' 10; 2 ,2, 5 ' }, cris.token);
+  const s = await ok('alertas.salvar', { dias: ' 10; 2 ,2, 5 ' }, bia.token);
   assert.strictEqual(s.meus, '10,5,2'); assert.deepStrictEqual(s.efetivos, [10, 5, 2]);
   const z = await ok('alertas.salvar', { dias: '0' }, ana.token);
   assert.deepStrictEqual(z.efetivos, []); assert.strictEqual(z.meus, '0');
