@@ -661,8 +661,8 @@ function toque(mensagem, ms) {
    para frases que qualquer pessoa entende.
    --------------------------------------------------------------------- */
 const MODO_LOCAL = false;
-const VERSAO_NUMERO = '2.6';          // vem de fonte/versao.json (um lugar só)
-const VERSAO_DATA = '08/12/2026';
+const VERSAO_NUMERO = '2.7';          // vem de fonte/versao.json (um lugar só)
+const VERSAO_DATA = '14/12/2026';
 const VERSAO_TELA = 'Versão ' + VERSAO_NUMERO;
 
 class ErroApi extends Error {
@@ -908,8 +908,9 @@ function aquecerMemoria(esperaMs) {
   clearTimeout(relogioAquecer);
   relogioAquecer = setTimeout(() => {
     if (!estado.sessao || !estado.usuario) return;
-    const lista = [['notas.listar', {}], ['diario.listar', {}], ['diario.cargas', { data: hojeIso() }], ['tributacao.resumo', {}]]
-      .concat(['fornecedores', 'servicos', 'centros', 'oficinas', 'colaboradores'].map(c => ['cadastros.listar', { cadastro: c }]));
+    const lista = [['notas.listar', {}]];
+    if (pode('OPERADOR')) lista.push(['diario.listar', {}], ['diario.cargas', { data: hojeIso() }], ['tributacao.resumo', {}],
+      ...['fornecedores', 'servicos', 'centros', 'oficinas', 'colaboradores'].map(c => ['cadastros.listar', { cadastro: c }]));   // v2.7: o Consulta só lê as notas
     if (pode('ADMIN')) lista.push(['usuarios.listar', {}]);
     lista.forEach(p => { if (!memoria.has(chaveDe(p[0], p[1]))) chamar(p[0], p[1], { aquecendo: true }).catch(() => { /* só aquecimento */ }); });
   }, esperaMs === undefined ? 150 : esperaMs);
@@ -1045,7 +1046,7 @@ async function enviar(botao, areaErro, rotuloOcupado, trabalho) {
    Quatro perfis. Cada ação do sistema tem um perfil mínimo (a planilha confere de novo).
    ===================================================================== */
 const PERFIS = {
-  CONSULTA: { nome: 'Consulta', texto: 'Só vê. Não grava nada.' },
+  CONSULTA: { nome: 'Consulta', texto: 'Vê o Dashboard, as notas fiscais e os relatórios. Não grava nada. Não abre o Diário, o Mapa de processos nem a Manutenção.' },
   OPERADOR: { nome: 'Operador', texto: 'Registra notas fiscais e processos do Diário.' },
   GESTOR: { nome: 'Gestor', texto: 'Faz o que o operador faz e também mantém os cadastros (fornecedores, serviços, oficinas, centros de custo, colaboradores e tributação).' },
   ADMIN: { nome: 'Administrador', texto: 'Faz tudo e também cria e gerencia os usuários.' }
@@ -2000,9 +2001,9 @@ function confirmarRedefinir(u) {
    ===================================================================== */
 const MENU = [
   { rota: 'dashboard', nome: 'Dashboard', icone: 'dashboard' },
-  { rota: 'diario', nome: 'Diário', icone: 'diario' },
+  { rota: 'diario', nome: 'Diário', icone: 'diario', so: 'OPERADOR' },
   { rota: 'notas', nome: 'Notas fiscais', icone: 'notas' },
-  { rota: 'mapa', nome: 'Mapa de processos', icone: 'mapa', filhos: [
+  { rota: 'mapa', nome: 'Mapa de processos', icone: 'mapa', so: 'OPERADOR', filhos: [
     { rota: 'mapa/painel', nome: 'Painel' },
     { rota: 'mapa/processos', nome: 'Processos' },
     { rota: 'mapa/alertas', nome: 'Alertas de prazo' },
@@ -2018,7 +2019,7 @@ const MENU = [
     { rota: 'manutencao/tipos_processo', nome: 'Tipos de processo', texto: 'Tipos de processo do Mapa. Operadores criam tipos na hora, no formulário; aqui você renomeia ou inativa.', cadastro: 'tipos_processo' },
     { rota: 'manutencao/unidades_sei', nome: 'Unidades do SEI', texto: 'Unidades responsáveis no SEI. Operadores criam na hora, no formulário; aqui você renomeia ou inativa.', cadastro: 'unidades_sei' },
     { rota: 'manutencao/fases_processo', nome: 'Fases do Mapa', texto: 'Fases dos processos e o grupo de cada uma (em curso, suspenso ou encerrado). Operadores criam fases na hora, no formulário.', cadastro: 'fases_processo' },
-  ].concat(MODO_LOCAL ? [] : [{ rota: 'manutencao/painel', nome: 'Painel do administrador', texto: 'Espaço do banco, backup, avisos do Mapa e uso do sistema. Só o administrador vê.', so: 'ADMIN' }]) },
+  ].concat(MODO_LOCAL ? [] : [{ rota: 'manutencao/painel', nome: 'Painel do administrador', texto: 'Espaço do banco, backup, avisos do Mapa e uso do sistema. Só o administrador vê.', so: 'ADMIN' }]), so: 'OPERADOR' },
   { rota: 'admin', nome: MODO_LOCAL ? 'Administração' : 'Usuários', icone: 'admin', so: 'ADMIN' }
 ].concat(MODO_LOCAL ? [] : [{ rota: 'importar', nome: 'Importar planilha', icone: 'importar', so: 'ADMIN' }, { rota: 'backup', nome: 'Backup', icone: 'backup', so: 'ADMIN' }]);
 
@@ -2274,7 +2275,7 @@ function telaSistema() {
   if (!estado.usuario) { carregarUsuario(); return; }
   const u = estado.usuario;
   aquecerMemoria();
-  if (!MODO_LOCAL) { iniciarAvisos(); iniciarAlertasMapa(); }
+  if (!MODO_LOCAL && pode('OPERADOR')) { iniciarAvisos(); iniciarAlertasMapa(); }   // v2.7: o Consulta não recebe avisos do Diário nem do Mapa
   const lista = h('ul');
   MENU.filter(m => !m.so || pode(m.so)).forEach(m => {
     const filhos = m.filhos ? h('ul', { class: 'sub', 'data-grupo': m.rota }, m.filhos.filter(f => !f.so || pode(f.so)).map(f =>
@@ -2348,7 +2349,11 @@ function desenharRota() {
   let conteudo;
   const itemMenu = rota.startsWith('manutencao/') ? MENU.find(m => m.rota === 'manutencao').filhos.find(f => f.rota === rota) : null;
   const rotaFornecedor = /^manutencao\/fornecedores\/([A-Z]{3}-\d{5})$/.exec(rota);
-  if (rota === 'manutencao') {
+  // v2.7: Diário, Mapa de processos e Manutenção não abrem para o perfil Consulta
+  const soOperador = /^(diario|mapa|manutencao)(\/|$)/.test(rota) && !pode('OPERADOR');
+  if (soOperador) {
+    conteudo = semPermissao();
+  } else if (rota === 'manutencao') {
     conteudo = telaManutencao();
   } else if (rotaFornecedor) {
     conteudo = telaTributacao(rotaFornecedor[1]);

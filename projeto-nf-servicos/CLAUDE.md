@@ -87,6 +87,7 @@ Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabas
 - Guia da 2.5: `entrega/GUIA_V2_5_TRIBUTOS_ATRASO.md`.
 - **Versão 2.6 (publicada em 08/12/2026).** Diário em revezamento: `rankingDeColaboradores_` ordena por "há mais tempo sem receber" (maior `ATRIBUIDO_SEQ` de cada pessoa; quem nunca recebeu vem primeiro). A contagem do mês (CARGA) fica só para informação. Sem SQL. Guia: `entrega/GUIA_V2_6_DIARIO_RODIZIO.md`. Teste: `testes/t22_rodizio.mjs`.
 - **Ajuste da 2.6 (09/12/2026), só tela, sem mudar o número da versão:** relatório "Retenções por imposto" agrupado pelo mês da data de emissão (coluna "Mês de emissão"); o filtro de período abre em "Data de emissão" (`periodoPadrao`). A função não muda.
+- **Versão 2.7 (pronta em 14/12/2026, ainda não publicada; ramo local `v2.7`).** Perfil Consulta só vê Dashboard, Notas fiscais e Relatórios. Tela: menus Diário, Mapa e Manutenção com `so: 'OPERADOR'` e guarda `soOperador` em `desenharRota`; sem avisos do Diário e do Mapa para o Consulta. Função: `diario.listar/cargas`, `avisos.meus/visto`, `mapa.listar/meus/visto`, `alertas.obter/salvar`, `cadastros.listar`, `tributacao.listar/resumo` passaram a OPERADOR; Consulta fica fora dos destinatários do Mapa (`mapaDestinatarios_`) e do push do Diário (`avisarPush_`). Sem SQL. Guia: `entrega/GUIA_V2_7_PERFIL_CONSULTA.md`. Testes ajustados: `t10_avisos`, `t14_mapa`, `ui_mapa`.
 - O `index.ts` (cerca de 280 KB) é colado pelo Nathaniel no painel do Supabase: a ferramenta de publicar função exige o arquivo inteiro dentro do pedido, com risco de erro.
 
 ## Riscos conhecidos
@@ -97,6 +98,7 @@ Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabas
 - 2.4: "Copiar tudo" inclui o Vlr líquido; rateios antigos só se corrigem editando cada linha; não dá para voltar ao CNPJ único se já houver CNPJ repetido; o CPRB mostrado é a marca do cadastro.
 
 ## Pendências
+- Publicar a 2.7 (função e depois tela) após o "pode publicar". Antes, conferir em Usuários quem tem perfil Consulta e usa o Diário ou o Mapa.
 - Avisar a equipe: o Diário agora distribui em revezamento (2.6).
 - Avisar a equipe: o "Copiar tudo" do MV tem até 3 linhas a mais nas notas com PIS, COFINS ou CSLL.
 - Medir o espaço do banco de novo em 18/12 (em 01/12: 15 MB de 500 MB).

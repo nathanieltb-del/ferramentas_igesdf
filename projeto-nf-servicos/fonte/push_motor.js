@@ -77,6 +77,6 @@ function avisarPush_(colaboradorId, ctx) {
   const c = obter_('COLABORADORES', String(colaboradorId || ''));
   if (!c || c.STATUS !== 'ATIVO' || !c.USUARIO_ID || c.USUARIO_ID === ctx.usuario.ID) return;
   const u = obter_('USUARIOS', c.USUARIO_ID);
-  if (!u || u.STATUS !== 'ATIVO') return;
+  if (!u || u.STATUS !== 'ATIVO' || u.PERFIL === 'CONSULTA') return;   // v2.7: o perfil Consulta não vê o Diário
   if (_push.indexOf(u.ID) < 0) _push.push(u.ID);
 }

@@ -235,14 +235,23 @@ try {
   assert.strictEqual(await pn.locator('#al-padrao').count(), 0); ok('só o administrador vê o padrão do sistema');
   await pa.evaluate(() => { location.hash = '#/mapa/painel'; }); await pa.getByRole('button', { name: 'Meus alertas' }).click(); await pa.locator('#al-dias').waitFor(); assert.strictEqual(await pa.locator('#al-padrao').count(), 1); ok('o administrador vê "Padrão do sistema"'); await pa.getByRole('button', { name: 'Cancelar' }).click();
 
-  // Consulta: só vê
+  // Consulta (v2.7): não vê o Diário, o Mapa nem a Manutenção
+  const pedidosCris = []; pc.on('request', q => { try { const c = JSON.parse(q.postData() || '{}'); if (c.acao) pedidosCris.push(c.acao); if (Array.isArray(c.pedidos)) c.pedidos.forEach(x => pedidosCris.push(x.acao)); } catch (x) { /* não é JSON */ } });
   await primeiroAcesso(pc, 'cris@x.com', cCris.senhaTemporaria);
-  await pc.locator('#aviso-mapa').waitFor({ timeout: 8000 });
-  await pc.getByRole('button', { name: 'Abrir o Mapa' }).click(); await pc.getByRole('heading', { name: 'Processos do Mapa' }).waitFor(); await pc.waitForTimeout(500);
-  assert.strictEqual(await pc.getByRole('button', { name: 'Novo processo' }).count(), 0);
-  assert.strictEqual(await pc.getByRole('button', { name: /Editar/ }).count(), 0); assert.strictEqual(await pc.locator('select.sit-rapida').count(), 0); assert.strictEqual(await pc.getByRole('button', { name: /Inativar/ }).count(), 0); assert.strictEqual(await pc.getByRole('button', { name: /Excluir/ }).count(), 0);
-  ok('Consulta vê os processos dela e não tem botões de alterar');
-  assert.strictEqual(await pc.locator('tbody tr').count(), 2, 'o filtro "os meus" mostra o que ela acompanha'); ok('"Abrir o Mapa" no popup já filtra "os meus"');
+  await pc.locator('.menu nav').waitFor(); await pc.waitForTimeout(2500);
+  assert.strictEqual(await pc.locator('#aviso-mapa').count(), 0); ok('Consulta não recebe o popup do Mapa, mesmo sendo acompanhante');
+  const menuCris = (await pc.locator('.menu nav > ul > li > a.item').allInnerTexts()).map(t => t.trim());
+  assert.deepStrictEqual(menuCris, ['Dashboard', 'Notas fiscais', 'Relatórios']); ok('menu do Consulta: só Dashboard, Notas fiscais e Relatórios');
+  for (const rota of ['diario', 'mapa', 'mapa/processos', 'mapa/alertas', 'manutencao', 'manutencao/fornecedores', 'manutencao/fornecedores/tributacao']) {
+    await pc.evaluate(r => { location.hash = '#/' + r; }, rota);
+    await pc.getByRole('heading', { name: 'Sem permissão' }).waitFor({ timeout: 4000 });
+  }
+  ok('endereço direto do Diário, do Mapa e da Manutenção mostra "Sem permissão"');
+  for (const rota of ['dashboard', 'notas', 'relatorios']) { await pc.evaluate(r => { location.hash = '#/' + r; }, rota); await pc.waitForTimeout(700); assert.strictEqual(await pc.getByRole('heading', { name: 'Sem permissão' }).count(), 0, rota); }
+  ok('Dashboard, Notas fiscais e Relatórios continuam abrindo');
+  const proibidos = pedidosCris.filter(a => /^(diario|mapa|alertas|avisos|cadastros|tributacao)\./.test(a));
+  assert.ok(pedidosCris.includes('notas.listar'), 'o teste enxerga os pedidos: ' + pedidosCris.join(', '));
+  assert.deepStrictEqual(proibidos, [], 'a tela do Consulta não pede dados bloqueados'); ok('a tela do Consulta não pede dados do Diário, do Mapa nem dos cadastros');
 
   assert.deepStrictEqual(erros.filter(e => !/401|Failed to load resource/.test(e)), []); ok('sem erros de JavaScript');
 } catch (e) {
