@@ -76,8 +76,8 @@ Atenção: o conector da conta dá acesso a **todos** os projetos do Supabase de
 
 Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabase (supabase.com/docs/guides/ai-tools/mcp). Confira lá se algo falhar.
 
-## Estado atual (08/12/2026)
-- **Publicadas:** versões 2.1 a 2.6. A 2.6 foi publicada em 08/12/2026 (sem SQL, função `nf` versão 18, tela no `main`). A 2.4 foi publicada em 01/12/2026 (SQL 10, função `nf` versão 16). A 2.5 foi publicada em 07/12/2026 (SQL 11 rodado, função `nf` versão 17, tela no `main`).
+## Estado atual (14/12/2026)
+- **Publicadas:** versões 2.1 a 2.7. A 2.6 foi publicada em 08/12/2026 (sem SQL, função `nf` versão 18, tela no `main`). A 2.4 foi publicada em 01/12/2026 (SQL 10, função `nf` versão 16). A 2.5 foi publicada em 07/12/2026 (SQL 11 rodado, função `nf` versão 17, tela no `main`).
 - **Versão 2.5 (publicada em 07/12/2026).** Contém:
   1. Base "valor bruto menos outro imposto" (`TIPO_BASE = DEDUZIDA` + `IMPOSTO_DEDUZIDO_ID` em `FORNECEDOR_IMPOSTOS`). Cálculo em ordem de dependência; valor descontado = imposto calculado (antes do mínimo); sem o imposto na nota, usa o bruto com aviso; trava círculo e CSRF.
   2. Impostos PIS, COFINS e CSLL (SQL 11 e instalação nova: 7 impostos). Relatórios e lista de notas: colunas fixas INSS, IRRF, ISS, CSRF + as que aparecerem nas notas.
@@ -87,7 +87,7 @@ Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabas
 - Guia da 2.5: `entrega/GUIA_V2_5_TRIBUTOS_ATRASO.md`.
 - **Versão 2.6 (publicada em 08/12/2026).** Diário em revezamento: `rankingDeColaboradores_` ordena por "há mais tempo sem receber" (maior `ATRIBUIDO_SEQ` de cada pessoa; quem nunca recebeu vem primeiro). A contagem do mês (CARGA) fica só para informação. Sem SQL. Guia: `entrega/GUIA_V2_6_DIARIO_RODIZIO.md`. Teste: `testes/t22_rodizio.mjs`.
 - **Ajuste da 2.6 (09/12/2026), só tela, sem mudar o número da versão:** relatório "Retenções por imposto" agrupado pelo mês da data de emissão (coluna "Mês de emissão"); o filtro de período abre em "Data de emissão" (`periodoPadrao`). A função não muda.
-- **Versão 2.7 (pronta em 14/12/2026, ainda não publicada; ramo local `v2.7`).** Perfil Consulta só vê Dashboard, Notas fiscais e Relatórios. Tela: menus Diário, Mapa e Manutenção com `so: 'OPERADOR'` e guarda `soOperador` em `desenharRota`; sem avisos do Diário e do Mapa para o Consulta. Função: `diario.listar/cargas`, `avisos.meus/visto`, `mapa.listar/meus/visto`, `alertas.obter/salvar`, `cadastros.listar`, `tributacao.listar/resumo` passaram a OPERADOR; Consulta fica fora dos destinatários do Mapa (`mapaDestinatarios_`) e do push do Diário (`avisarPush_`). Sem SQL. Guia: `entrega/GUIA_V2_7_PERFIL_CONSULTA.md`. Testes ajustados: `t10_avisos`, `t14_mapa`, `ui_mapa`.
+- **Versão 2.7 (publicada em 14/12/2026: função `nf` versão 19, tela no `main`).** Perfil Consulta só vê Dashboard, Notas fiscais e Relatórios. Tela: menus Diário, Mapa e Manutenção com `so: 'OPERADOR'` e guarda `soOperador` em `desenharRota`; sem avisos do Diário e do Mapa para o Consulta. Função: `diario.listar/cargas`, `avisos.meus/visto`, `mapa.listar/meus/visto`, `alertas.obter/salvar`, `cadastros.listar`, `tributacao.listar/resumo` passaram a OPERADOR; Consulta fica fora dos destinatários do Mapa (`mapaDestinatarios_`) e do push do Diário (`avisarPush_`). Sem SQL. Guia: `entrega/GUIA_V2_7_PERFIL_CONSULTA.md`. Testes ajustados: `t10_avisos`, `t14_mapa`, `ui_mapa`.
 - O `index.ts` (cerca de 280 KB) é colado pelo Nathaniel no painel do Supabase: a ferramenta de publicar função exige o arquivo inteiro dentro do pedido, com risco de erro.
 
 ## Riscos conhecidos
@@ -98,7 +98,7 @@ Fontes: documentação do Claude Code (code.claude.com/docs/en/mcp) e do Supabas
 - 2.4: "Copiar tudo" inclui o Vlr líquido; rateios antigos só se corrigem editando cada linha; não dá para voltar ao CNPJ único se já houver CNPJ repetido; o CPRB mostrado é a marca do cadastro.
 
 ## Pendências
-- Publicar a 2.7 (função e depois tela) após o "pode publicar". Antes, conferir em Usuários quem tem perfil Consulta e usa o Diário ou o Mapa.
+- Apagar o ramo `v2.7` no GitHub (já está no `main`), se o Nathaniel quiser.
 - Avisar a equipe: o Diário agora distribui em revezamento (2.6).
 - Avisar a equipe: o "Copiar tudo" do MV tem até 3 linhas a mais nas notas com PIS, COFINS ou CSLL.
 - Medir o espaço do banco de novo em 18/12 (em 01/12: 15 MB de 500 MB).
