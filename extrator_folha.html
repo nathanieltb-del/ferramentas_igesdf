@@ -265,6 +265,20 @@
   .sync-btn:disabled { opacity: .5; cursor: default; }
 
   /* ---- Dropzone ---- */
+  .tipo-picker { margin-top: 32px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .tipo-picker-label { font-size: 13px; color: var(--ink-soft); font-weight: 600; }
+  .tipo-opts { display: inline-flex; border: 1.5px solid var(--green); border-radius: var(--radius); overflow: hidden; }
+  .tipo-opt {
+    appearance: none; border: 0; background: var(--white); color: var(--green);
+    font: inherit; font-weight: 600; font-size: 14px; padding: 8px 22px; cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .tipo-opt + .tipo-opt { border-left: 1.5px solid var(--green); }
+  .tipo-opt:hover { background: var(--green-tint); }
+  .tipo-opt[aria-checked="true"] { background: var(--green); color: var(--white); }
+  .tipo-opt:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  .tipo-picker + .dropzone { margin-top: 14px; }
+
   .dropzone {
     margin-top: 32px;
     border: 1.5px dashed var(--rule-strong);
@@ -746,14 +760,22 @@
     </div>
   </div>
 
+  <div class="tipo-picker">
+    <span class="tipo-picker-label" id="tipoLabel">Tipo de arquivo:</span>
+    <div class="tipo-opts" role="radiogroup" aria-labelledby="tipoLabel">
+      <button type="button" class="tipo-opt" id="tipoPdf" role="radio" aria-checked="true">PDF</button>
+      <button type="button" class="tipo-opt" id="tipoCsv" role="radio" aria-checked="false">CSV</button>
+    </div>
+  </div>
+
   <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Selecionar PDFs">
     <svg class="dz-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
       <path d="M14 2v6h6"/>
       <path d="M9.5 14.5l2 2 3.5-4"/>
     </svg>
-    <p class="dz-title">Clique para escolher os PDFs</p>
-    <p class="dz-sub">ou arraste um ou vários arquivos aqui — Relação de Cálculo (.pdf)</p>
+    <p class="dz-title" id="dzTitle">Clique para escolher os PDFs</p>
+    <p class="dz-sub" id="dzSub">ou arraste um ou vários arquivos aqui — Relação de Cálculo (.pdf)</p>
     <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple>
   </div>
 
@@ -1006,6 +1028,99 @@
       }
     }
     return { eventos, competencia };
+  }
+
+
+  // ====================================================================
+  // LEITOR DE CSV (mesmo relatório "Relação de Cálculo", exportado em .csv)
+  // Devolve o mesmo formato do leitor de PDF: { eventos, competencia }.
+  // ====================================================================
+  function decodificarCsv(arrayBuffer) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(arrayBuffer); }
+    catch (e) { return new TextDecoder('windows-1252').decode(arrayBuffer); }
+  }
+
+  // Separa o texto em linhas e campos (separador ";", aspas duplas, quebra de linha dentro de aspas)
+  function parseCsvPontoEVirgula(texto) {
+    const linhas = [];
+    let campo = '', linha = [], aspas = false;
+    for (let i = 0; i < texto.length; i++) {
+      const c = texto[i];
+      if (aspas) {
+        if (c === '"') {
+          if (texto[i + 1] === '"') { campo += '"'; i++; } else { aspas = false; }
+        } else { campo += c; }
+      } else if (c === '"') { aspas = true; }
+      else if (c === ';') { linha.push(campo); campo = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && texto[i + 1] === '\n') i++;
+        linha.push(campo); linhas.push(linha); linha = []; campo = '';
+      } else { campo += c; }
+    }
+    if (campo !== '' || linha.length) { linha.push(campo); linhas.push(linha); }
+    return linhas;
+  }
+
+  function extrairEventosCsv(arrayBuffer) {
+    const texto = decodificarCsv(arrayBuffer);
+    const linhas = parseCsvPontoEVirgula(texto);
+    const competencia = extrairCompetencia(texto);
+    const eventos = [];
+    const totaisImpressos = {}; // secao -> { proventos, vantagens, descontos }
+    let secaoAtual = null;
+    let emTabela = false;
+
+    for (const r of linhas) {
+      const a = (r[0] || '').trim();
+      if (!a) {
+        if (!r.some(x => x.trim())) continue;
+      }
+      if (a.startsWith('Local Contábil:')) {
+        const nova = a.slice('Local Contábil:'.length).trim();
+        if (nova && nova !== secaoAtual) { secaoAtual = nova; emTabela = false; }
+        continue;
+      }
+      if (a.startsWith('Total Empresa:')) {
+        if (secaoAtual !== 'Total Empresa') { secaoAtual = 'Total Empresa'; emTabela = false; }
+        continue;
+      }
+      if (a.startsWith('Total Local Contábil')) continue;
+      if (a === 'Resumo Contrato') { emTabela = true; continue; }
+      if (a === 'Totais') { emTabela = false; continue; }
+      if (a === 'Proventos:' && secaoAtual) {
+        totaisImpressos[secaoAtual] = {
+          proventos: parseValor(r[1] || '0'),
+          vantagens: parseValor(r[3] || '0'),
+          descontos: parseValor(r[5] || '0'),
+        };
+        continue;
+      }
+      if (!emTabela || secaoAtual === null) continue;
+
+      for (const off of [0, 5]) {
+        const b = r.slice(off, off + 5).map(x => x.trim());
+        if (b.length < 5) continue;
+        if (!/^\d+$/.test(b[0]) || !['1', '2', '3', '4', '5'].includes(b[1])) continue;
+        if (!MONEY_RE.test(b[4])) continue;
+        const descricao = limparDescricao(b[2]);
+        if (!descricao) continue;
+        eventos.push({ secao: secaoAtual, pagina: 0, codigo: b[0], natureza: b[1], descricao, quantidade: b[3], valor: b[4] });
+      }
+    }
+
+    // Conferência: soma dos eventos x "Totais" impressos no próprio relatório
+    // (Proventos = natureza 1, Vantagens = natureza 2, Descontos = natureza 3)
+    const divergencias = [];
+    for (const [secao, t] of Object.entries(totaisImpressos)) {
+      const soma = n => eventos.filter(e => e.secao === secao && e.natureza === n).reduce((acc, e) => acc + parseValor(e.valor), 0);
+      for (const [nome, nat, esperado] of [['Proventos', '1', t.proventos], ['Vantagens', '2', t.vantagens], ['Descontos', '3', t.descontos]]) {
+        const obtido = soma(nat);
+        if (Math.abs(obtido - esperado) > 0.005) {
+          divergencias.push(`${secao}: ${nome} somam ${obtido.toFixed(2).replace('.', ',')} e o relatório informa ${esperado.toFixed(2).replace('.', ',')}`);
+        }
+      }
+    }
+    return { eventos, competencia, divergencias };
   }
 
   // ====================================================================
@@ -4033,6 +4148,7 @@
     add('UPA PARANOA', { tipo: 'fixo', valor: '880' });
     add('UPA PLANALTINA', { tipo: 'fixo', valor: '882' });
     add('UPA RIACHO FUNDO II', { tipo: 'fixo', valor: '881' });
+    add('UPA RF II', { tipo: 'fixo', valor: '881' }); // apelido usado no nome dos arquivos CSV
     add('UPA VP', { tipo: 'fixo', valor: '884' });
     add('HRSM', { tipo: 'admass', adm: '1418', ass: '1417' });
     add('HCSOL', { tipo: 'admass', adm: '1418', ass: '1417' });
@@ -4271,18 +4387,63 @@
     hideError();
   }
 
+  // Tipo de arquivo escolhido pelo usuário: 'pdf' (padrão) ou 'csv'
+  let tipoEntrada = 'pdf';
+  const tipoPdfBtn = document.getElementById('tipoPdf');
+  const tipoCsvBtn = document.getElementById('tipoCsv');
+  const dzTitle = document.getElementById('dzTitle');
+  const dzSub = document.getElementById('dzSub');
+
+  function arquivoDoTipo(file, tipo) {
+    if (tipo === 'csv') return /\.csv$/i.test(file.name);
+    return /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+  }
+
+  function aplicarTipo() {
+    const csv = tipoEntrada === 'csv';
+    tipoPdfBtn.setAttribute('aria-checked', String(!csv));
+    tipoCsvBtn.setAttribute('aria-checked', String(csv));
+    fileInput.accept = csv ? '.csv,text/csv' : 'application/pdf,.pdf';
+    dropzone.setAttribute('aria-label', csv ? 'Selecionar CSVs' : 'Selecionar PDFs');
+    dzTitle.textContent = csv ? 'Clique para escolher os CSVs' : 'Clique para escolher os PDFs';
+    dzSub.textContent = csv
+      ? 'ou arraste um ou vários arquivos aqui — Relação de Cálculo (.csv)'
+      : 'ou arraste um ou vários arquivos aqui — Relação de Cálculo (.pdf)';
+  }
+
+  function escolherTipo(novo) {
+    if (novo === tipoEntrada) return;
+    if (fila.length) {
+      const ok = window.confirm('Trocar o tipo de arquivo limpa a lista atual (' + fila.length + ' arquivo(s)). Deseja continuar?');
+      if (!ok) return;
+      fila = [];
+      resetResults();
+    }
+    hideError();
+    tipoEntrada = novo;
+    aplicarTipo();
+    renderFila();
+  }
+  tipoPdfBtn.addEventListener('click', () => escolherTipo('pdf'));
+  tipoCsvBtn.addEventListener('click', () => escolherTipo('csv'));
+
   function addFiles(fileList) {
     resetResults();
+    hideError();
     const existentes = new Set(fila.map(f => f.file.name + '|' + f.file.size));
+    let ignorados = 0;
     for (const file of fileList) {
-      const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
-      if (!isPdf) continue;
+      if (!arquivoDoTipo(file, tipoEntrada)) { ignorados++; continue; }
       const key = file.name + '|' + file.size;
       if (existentes.has(key)) continue;
       fila.push({ file, status: 'queued', eventos: null, competencia: null, mensagemErro: null });
       existentes.add(key);
     }
     renderFila();
+    if (ignorados) {
+      const outro = tipoEntrada === 'csv' ? 'PDF' : 'CSV';
+      showError(`${ignorados} arquivo(s) ignorado(s): o tipo escolhido é ${tipoEntrada.toUpperCase()}. Para usar arquivos ${outro}, clique em "${outro}" acima da área de envio.`);
+    }
   }
 
   function renderFila() {
@@ -4377,10 +4538,18 @@
 
       try {
         const arrayBuffer = await item.file.arrayBuffer();
-        const { eventos, competencia } = await extrairEventos(arrayBuffer, (pagina, total) => {
-          setStatus(`Arquivo ${i + 1} de ${fila.length}: ${item.file.name} — página ${pagina} de ${total}`);
-        });
-        if (!eventos.length) {
+        let eventos, competencia, divergencias = [];
+        if (tipoEntrada === 'csv') {
+          ({ eventos, competencia, divergencias } = extrairEventosCsv(arrayBuffer));
+        } else {
+          ({ eventos, competencia } = await extrairEventos(arrayBuffer, (pagina, total) => {
+            setStatus(`Arquivo ${i + 1} de ${fila.length}: ${item.file.name} — página ${pagina} de ${total}`);
+          }));
+        }
+        if (divergencias.length) {
+          item.status = 'error';
+          item.mensagemErro = 'Os eventos não conferem com os totais do relatório — ' + divergencias.slice(0, 3).join('; ') + (divergencias.length > 3 ? ` (+${divergencias.length - 3})` : '');
+        } else if (!eventos.length) {
           item.status = 'error';
           item.mensagemErro = 'Nenhum evento encontrado (layout diferente do esperado?)';
         } else {
@@ -4405,7 +4574,7 @@
     if (!arquivosOk.length) {
       showError('Nenhum dos arquivos pôde ser processado. ' +
         (arquivosErro[0] ? 'Erro no primeiro: ' + arquivosErro[0].mensagemErro : '') +
-        ' Se o layout do PDF mudou, me envie um exemplo para eu recalibrar a ferramenta.');
+        ' Se o layout do ' + tipoEntrada.toUpperCase() + ' mudou, me envie um exemplo para eu recalibrar a ferramenta.');
       return;
     }
 
